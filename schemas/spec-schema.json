@@ -107,7 +107,7 @@
               "description": "The types in the tuple.",
               "type": "array",
               "items": {
-                "$ref": "#/$defs/TypeName"
+                "$ref": "#/$defs/FieldType"
               }
             }
           },
@@ -157,12 +157,97 @@
         },
         "type": {
           "description": "The type of the field.",
-          "$ref": "#/$defs/TypeName"
+          "$ref": "#/$defs/FieldType"
         }
       },
       "required": [
         "name",
         "type"
+      ]
+    },
+    "FieldType": {
+      "description": "Represents the type of a field or tuple element.\n\nA plain `{ name = \"f64\" }` is shorthand for `{ kind = \"Named\", name = \"f64\" }`.",
+      "anyOf": [
+        {
+          "description": "A structured type (named, array or vec) selected by `kind`.",
+          "$ref": "#/$defs/KindedType"
+        },
+        {
+          "description": "A named type without an explicit `kind`.",
+          "$ref": "#/$defs/TypeName"
+        }
+      ]
+    },
+    "KindedType": {
+      "description": "A structured field type.",
+      "oneOf": [
+        {
+          "description": "A named type such as `bool`, `f64` or a user defined type.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "Named"
+            }
+          },
+          "$ref": "#/$defs/TypeName",
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "A fixed-size array, `[T; N]`.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "Array"
+            },
+            "len": {
+              "description": "The number of elements.",
+              "type": "integer",
+              "format": "uint",
+              "minimum": 0
+            },
+            "of": {
+              "description": "The element type.",
+              "$ref": "#/$defs/FieldType"
+            }
+          },
+          "required": [
+            "kind",
+            "len",
+            "of"
+          ]
+        },
+        {
+          "description": "A `Vec<T>`.",
+          "type": "object",
+          "properties": {
+            "bound": {
+              "description": "Maximum length, emitted as `#[bound(N)]`. Only honored on a top-level\nfield or tuple element, not on a nested `Vec`.",
+              "type": [
+                "integer",
+                "null"
+              ],
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0
+            },
+            "kind": {
+              "type": "string",
+              "const": "Vec"
+            },
+            "of": {
+              "description": "The element type.",
+              "$ref": "#/$defs/FieldType"
+            }
+          },
+          "required": [
+            "kind",
+            "of"
+          ]
+        }
       ]
     },
     "Module": {
@@ -224,7 +309,7 @@
           "description": "The types in the tuple.",
           "type": "array",
           "items": {
-            "$ref": "#/$defs/TypeName"
+            "$ref": "#/$defs/FieldType"
           }
         }
       },

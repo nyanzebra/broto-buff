@@ -24,4 +24,13 @@ fn main() {
     assert_eq!(request, Request::decode(&mut buffer).unwrap());
     assert_eq!(response, Response::decode(&mut buffer).unwrap());
     println!("decoded: {:?}", buffer);
+
+    let packet = Packet {
+        valid: true,
+        mac: [0xde, 0xad, 0xbe, 0xef, 0x00, 0x01],
+        samples: vec![1, 2, 3],
+        pairs: vec![[true, false], [false, true]],
+    };
+    packet.encode(&mut buffer).unwrap();
+    assert_eq!(packet, Packet::decode(&mut buffer).unwrap());
 }

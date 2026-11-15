@@ -5,7 +5,7 @@ version = 4
 [[package]]
 name = "broto"
 version = "0.1.0"
-source = "git+https://github.com/nyanzebra/broto?branch=main#f5a8977637380f34c7cf5c902b0d8f03e1ba06b2"
+source = "git+https://github.com/nyanzebra/broto?branch=main#58d1a20fbc8110cab9080d4049b528d9fe59996d"
 dependencies = [
  "broto-derive",
  "futures",
@@ -28,7 +28,7 @@ dependencies = [
 [[package]]
 name = "broto-derive"
 version = "0.1.0"
-source = "git+https://github.com/nyanzebra/broto?branch=main#f5a8977637380f34c7cf5c902b0d8f03e1ba06b2"
+source = "git+https://github.com/nyanzebra/broto?branch=main#58d1a20fbc8110cab9080d4049b528d9fe59996d"
 dependencies = [
  "proc-macro2",
  "quote",

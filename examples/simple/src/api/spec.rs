@@ -1,5 +1,14 @@
 /// This an auto-generated file. Do not edit directly.
 #[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+pub struct Packet {
+    pub valid: bool,
+    pub mac: [u8; 6],
+    #[bound(16)]
+    pub samples: Vec<u16>,
+    pub pairs: Vec<[bool; 2]>,
+}
+
+#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
 pub struct Point {
     pub x: f64,
     pub y: f64,

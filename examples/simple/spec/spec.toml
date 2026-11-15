@@ -8,6 +8,54 @@
 # Global Types
 # ============================================================
 
+# 0. Test bool, fixed-size arrays and bounded Vecs
+[[types.definitions]]
+kind = "Struct"
+
+[types.definitions.name]
+name = "Packet"
+
+[[types.definitions.fields]]
+name = "valid"
+
+[types.definitions.fields.type]
+kind = "Named"
+name = "bool"
+
+[[types.definitions.fields]]
+name = "mac"
+
+[types.definitions.fields.type]
+kind = "Array"
+len = 6
+
+[types.definitions.fields.type.of]
+name = "u8"
+
+[[types.definitions.fields]]
+name = "samples"
+
+[types.definitions.fields.type]
+kind = "Vec"
+bound = 16
+
+[types.definitions.fields.type.of]
+name = "u16"
+
+[[types.definitions.fields]]
+name = "pairs"
+
+[types.definitions.fields.type]
+kind = "Vec"
+
+[types.definitions.fields.type.of]
+kind = "Array"
+len = 2
+
+[types.definitions.fields.type.of.of]
+name = "bool"
+
+
 # 1. Test Simple Struct
 [[types.definitions]]
 kind = "Struct"

@@ -113,6 +113,9 @@ The specification is represented by `broto_buff::Specification` and describes:
 * enums
 * unit, tuple, and struct enum variants
 * optional explicit enum tags
+* field types: named types (including `bool`), fixed-size arrays (`kind = "Array"`, `len`, `of`), and `Vec`s (`kind = "Vec"`, `of`) with an optional `bound` that emits `#[bound(N)]`
+
+A field type with no `kind` (`type = { name = "f64" }`) is shorthand for `kind = "Named"`. `bound` applies only to a top-level `Vec` field or tuple element. See `examples/simple/spec/spec.toml` for a `Packet` struct using each form.
 
 The authoritative schema is [`schemas/spec-schema.json`](schemas/spec-schema.json).
 

@@ -43,17 +43,89 @@ impl Display for TypeName {
     }
 }
 
+/// Represents the type of a field or tuple element.
+///
+/// A plain `{ name = "f64" }` is shorthand for `{ kind = "Named", name = "f64" }`.
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum FieldType {
+    /// A structured type (named, array or vec) selected by `kind`.
+    Kinded(KindedType),
+    /// A named type without an explicit `kind`.
+    Plain(TypeName),
+}
+
+/// A structured field type.
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[schemars(tag = "kind")]
+#[serde(tag = "kind")]
+pub enum KindedType {
+    /// A named type such as `bool`, `f64` or a user defined type.
+    Named(TypeName),
+    /// A fixed-size array, `[T; N]`.
+    Array {
+        /// The number of elements.
+        len: usize,
+        /// The element type.
+        of: Box<FieldType>,
+    },
+    /// A `Vec<T>`.
+    Vec {
+        /// Maximum length, emitted as `#[bound(N)]`. Only honored on a top-level
+        /// field or tuple element, not on a nested `Vec`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bound: Option<u16>,
+        /// The element type.
+        of: Box<FieldType>,
+    },
+}
+
+impl FieldType {
+    /// The `#[bound(N)]` attribute for this type, if it is a bounded `Vec`.
+    fn bound_attr(&self) -> Option<String> {
+        match self {
+            FieldType::Kinded(KindedType::Vec {
+                bound: Some(bound), ..
+            }) => Some(format!("#[bound({bound})]")),
+            _ => None,
+        }
+    }
+
+    /// The type followed by its optional bound attribute prefix, e.g. `#[bound(4)] Vec<u8>`.
+    fn with_bound(&self) -> String {
+        match self.bound_attr() {
+            Some(attr) => format!("{attr} {self}"),
+            None => self.to_string(),
+        }
+    }
+}
+
+impl Display for FieldType {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            FieldType::Plain(name) | FieldType::Kinded(KindedType::Named(name)) => {
+                write!(f, "{name}")
+            }
+            FieldType::Kinded(KindedType::Array { len, of }) => write!(f, "[{of}; {len}]"),
+            FieldType::Kinded(KindedType::Vec { of, .. }) => write!(f, "Vec<{of}>"),
+        }
+    }
+}
+
 /// Represents a field in a struct or enum.
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct Field {
     /// The name of the field.
     pub name: String,
     /// The type of the field.
-    pub r#type: TypeName,
+    pub r#type: FieldType,
 }
 
 impl Display for Field {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if let Some(attr) = self.r#type.bound_attr() {
+            write!(f, "{attr} ")?;
+        }
         write!(f, "pub {}: {}", self.name, self.r#type)
     }
 }
@@ -85,7 +157,7 @@ pub struct TupleDefinition {
     /// The name of the tuple.
     pub name: TypeName,
     /// The types in the tuple.
-    pub types: Vec<TypeName>,
+    pub types: Vec<FieldType>,
 }
 
 impl Display for TupleDefinition {
@@ -94,9 +166,9 @@ impl Display for TupleDefinition {
         writeln!(f, "pub struct {}(", self.name)?;
         for (i, t) in self.types.iter().enumerate() {
             if i < self.types.len() - 1 {
-                writeln!(f, "{},", t)?;
+                writeln!(f, "{},", t.with_bound())?;
             } else {
-                writeln!(f, "{}", t)?;
+                writeln!(f, "{}", t.with_bound())?;
             }
         }
         writeln!(f, ");")
@@ -125,7 +197,7 @@ pub enum EnumVariant {
         /// The tag value, if any.
         tag: Option<u8>,
         /// The types in the tuple.
-        types: Vec<TypeName>,
+        types: Vec<FieldType>,
     },
     /// Represents a unit variant.
     Unit {
@@ -146,7 +218,11 @@ impl Display for EnumVariant {
 
                 write!(f, "\t{} {{\n", name)?;
                 for field in fields {
-                    write!(f, "\t\t{}: {},\n", field.name, field.r#type)?;
+                    write!(f, "\t\t")?;
+                    if let Some(attr) = field.r#type.bound_attr() {
+                        write!(f, "{attr} ")?;
+                    }
+                    writeln!(f, "{}: {},", field.name, field.r#type)?;
                 }
                 writeln!(f, "\t}},")
             }
@@ -159,7 +235,7 @@ impl Display for EnumVariant {
                     if i > 0 {
                         write!(f, ", ")?;
                     }
-                    write!(f, "{}", r#type)?;
+                    write!(f, "{}", r#type.with_bound())?;
                 }
                 writeln!(f, "),")
             }
@@ -464,10 +540,10 @@ mod tests {
                         },
                         fields: vec![Field {
                             name: "y".to_string(),
-                            r#type: TypeName {
+                            r#type: FieldType::Plain(TypeName {
                                 name: "f64".to_string(),
                                 module: None,
-                            },
+                            }),
                         }],
                     }),
                     TypeDefinition::Enum(EnumDefinition {
@@ -498,10 +574,10 @@ mod tests {
                             name: "Degrees".to_string(),
                             module: None,
                         },
-                        types: vec![TypeName {
+                        types: vec![FieldType::Plain(TypeName {
                             name: "f64".to_string(),
                             module: None,
-                        }],
+                        })],
                     })],
                     mods: vec![],
                 }],

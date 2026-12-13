@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=../../../../schemas/spec-schema.json
+
+# Types from a sibling file are referenced through its module, e.g. `super::foo`.
+types:
+  definitions:
+    - kind: Struct
+      name:
+        name: Segment
+      fields:
+        - name: start
+          type:
+            name: Point
+            module: super::foo
+        - name: end
+          type:
+            name: Point
+            module: super::foo
+
+requests:
+  name:
+    name: Request
+  variants:
+    - kind: Tuple
+      name:
+        name: Segment
+      types:
+        - name: Segment
+
+responses:
+  name:
+    name: Response
+  variants:
+    - kind: Tuple
+      name:
+        name: Segment
+      types:
+        - name: Segment

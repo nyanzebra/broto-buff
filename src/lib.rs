@@ -457,65 +457,146 @@ where
 
     println!("cargo:info=generating broto-buff bindings for files in {input_dir:?}");
 
-    let mut versions = vec![];
-    let mut specifications = vec![];
+    let mut versions: Vec<Version> = vec![];
 
-    for entry in WalkDir::new(&input_dir).max_depth(1) {
-        match entry {
-            Ok(entry) => {
-                println!("cargo:info=checking file {entry:?}");
-
-                let path = entry.path();
-                if path.is_file() {
-                    if let Some(filename) = path.file_name().and_then(|n| n.to_str())
-                        && filename.contains(ext_filter)
-                    {
-                        println!("cargo:info=found file {filename}");
-                        versions.push(filename.to_string());
-                        if let Ok(content) = read_to_string(&path) {
-                            match parse.parse(&content) {
-                                Ok(spec) => specifications.push(spec),
-                                Err(err) => {
-                                    println!("cargo:warning=failed to parse file {filename}: {err}")
-                                }
-                            }
-                        } else {
-                            println!("cargo:warning=failed to read file {filename}");
-                        }
-                    } else {
-                        println!("cargo:warning=path {path:?} is not valid");
-                    }
-                }
-            }
+    for entry in WalkDir::new(input_dir)
+        .min_depth(1)
+        .max_depth(1)
+        .sort_by_file_name()
+    {
+        let entry = match entry {
+            Ok(entry) => entry,
             Err(err) => {
                 println!("cargo:warning=failed to handle entry due to {err}");
+                continue;
+            }
+        };
+        println!("cargo:info=checking file {entry:?}");
+
+        let path = entry.path();
+        if path.is_file() {
+            match read_spec(&parse, path, ext_filter) {
+                Some((name, spec)) => versions.push(Version {
+                    name,
+                    specs: vec![],
+                    single: Some(spec),
+                }),
+                None => println!("cargo:warning=path {path:?} is not valid"),
+            }
+        } else if path.is_dir() {
+            let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+                continue;
+            };
+            let mut specs = vec![];
+            for inner in WalkDir::new(path)
+                .min_depth(1)
+                .max_depth(1)
+                .sort_by_file_name()
+                .into_iter()
+                .filter_map(Result::ok)
+                .filter(|e| e.path().is_file())
+            {
+                match read_spec(&parse, inner.path(), ext_filter) {
+                    Some(spec) => specs.push(spec),
+                    None => println!("cargo:warning=path {:?} is not valid", inner.path()),
+                }
+            }
+            if specs.is_empty() {
+                println!("cargo:warning=folder {path:?} has no specification files");
+            } else {
+                versions.push(Version {
+                    name: name.to_string(),
+                    specs,
+                    single: None,
+                });
             }
         }
     }
+
+    let names: Vec<String> = versions.iter().map(|v| v.name.clone()).collect();
 
     _ = remove_dir_all(&output_dir)
         .inspect_err(|e| println!("cargo:warning=failed to remove dir {output_dir:?}: {e}"));
     create_dir_all(&output_dir)
         .inspect_err(|e| println!("cargo:warning=failed to create dir {output_dir:?}: {e}"))?;
 
-    write(output_dir.join("version.rs"), make_version_rs(&versions))
+    write(output_dir.join("version.rs"), make_version_rs(&names))
         .inspect_err(|e| println!("cargo:warning=failed to write mod.rs: {e}"))?;
     rustfmt(&output_dir.join("version.rs"))?;
 
-    for (version, spec) in versions.iter().zip(specifications.into_iter()) {
-        let mut path = output_dir.join(version);
-        path.set_extension("rs");
-
-        write(&path, &format!("{}", spec))
-            .inspect_err(|e| println!("cargo:warning=failed to write {path:?}: {e}"))?;
-        rustfmt(&path)?;
+    for version in &versions {
+        if let Some(spec) = &version.single {
+            write_spec(&output_dir.join(format!("{}.rs", version.name)), spec)?;
+        } else {
+            let dir = output_dir.join(&version.name);
+            create_dir_all(&dir)
+                .inspect_err(|e| println!("cargo:warning=failed to create dir {dir:?}: {e}"))?;
+            for (name, spec) in &version.specs {
+                write_spec(&dir.join(format!("{name}.rs")), spec)?;
+            }
+            let members: Vec<String> = version.specs.iter().map(|(n, _)| n.clone()).collect();
+            write(dir.join("mod.rs"), make_submod_rs(&members))
+                .inspect_err(|e| println!("cargo:warning=failed to write mod.rs: {e}"))?;
+            rustfmt(&dir.join("mod.rs"))?;
+        }
     }
 
-    write(output_dir.join("mod.rs"), make_mod_rs(&versions))
+    write(output_dir.join("mod.rs"), make_mod_rs(&names))
         .inspect_err(|e| println!("cargo:warning=failed to write mod.rs: {e}"))?;
     rustfmt(&output_dir.join("mod.rs"))?;
 
     Ok(())
+}
+
+/// A generated protocol version: either a single specification file (`v1.yaml`)
+/// or a folder of specification files (`v1/foo.yaml`, `v1/bar.yaml`).
+struct Version {
+    name: String,
+    /// The files of a folder version, as `(module name, specification)`.
+    specs: Vec<(String, Specification)>,
+    /// The specification of a single-file version.
+    single: Option<Specification>,
+}
+
+/// Reads and parses `path` if its name matches `ext_filter`, returning the module name
+/// (the file name up to the first `.`) and the specification.
+fn read_spec<P>(parse: &P, path: &Path, ext_filter: &str) -> Option<(String, Specification)>
+where
+    P: Parse,
+    P::Error: std::error::Error,
+{
+    let filename = path.file_name().and_then(|n| n.to_str())?;
+    if !filename.contains(ext_filter) {
+        return None;
+    }
+    println!("cargo:info=found file {filename}");
+
+    let Ok(content) = read_to_string(path) else {
+        println!("cargo:warning=failed to read file {filename}");
+        return None;
+    };
+    match parse.parse(&content) {
+        Ok(spec) => Some((filename.split('.').next()?.to_string(), spec)),
+        Err(err) => {
+            println!("cargo:warning=failed to parse file {filename}: {err}");
+            None
+        }
+    }
+}
+
+fn write_spec(path: &Path, spec: &Specification) -> std::io::Result<()> {
+    write(path, format!("{spec}"))
+        .inspect_err(|e| println!("cargo:warning=failed to write {path:?}: {e}"))?;
+    rustfmt(path)
+}
+
+fn make_submod_rs(members: &[String]) -> String {
+    let mut content = String::from(HEADER);
+    content.push('\n');
+    for member in members {
+        content.push_str(&format!("pub mod {member};\n"));
+    }
+    content
 }
 
 fn make_mod_rs(versions: &[String]) -> String {

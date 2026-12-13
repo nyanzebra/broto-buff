@@ -44,6 +44,18 @@ async fn run() -> broto::Result<()> {
     let mut reader = Cursor::new(bytes);
     handle(&mut reader).await?;
 
+    // v3 is a folder of specs: spec/v3/foo.yaml and spec/v3/bar.yaml.
+    let mut writer = Cursor::new(Vec::new());
+    let point = v3::foo::Point { x: 0.1, y: 0.2 };
+    let request = v3::bar::Request::Segment(v3::bar::Segment {
+        start: point.clone(),
+        end: point,
+    });
+    Version::V3.encode(&mut writer).await.unwrap();
+    request.encode(&mut writer).await.unwrap();
+    let mut reader = Cursor::new(writer.into_inner());
+    handle(&mut reader).await?;
+
     Ok(())
 }
 
@@ -56,6 +68,14 @@ where
     match version {
         Version::V1 => handle_v1(reader).await,
         Version::V2 => handle_v2(reader).await,
+        Version::V3 => {
+            let mut messages = reader.messages::<v3::bar::Request>();
+            while let Some(message) = messages.next().await {
+                let v3::bar::Request::Segment(segment) = message?;
+                println!("sending response: {:?}", v3::bar::Response::Segment(segment));
+            }
+            Ok(())
+        }
     }
 }
 

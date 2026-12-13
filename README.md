@@ -250,6 +250,18 @@ spec/
 
 Each specification becomes a generated Rust module, allowing protocol versions to coexist in the same crate.
 
+A version can also be a folder of specification files:
+
+```text
+spec/
+├── v1.toml
+├── v2/
+│   ├── foo.toml
+│   └── bar.toml
+```
+
+`v2/` generates `v2/mod.rs` with one module per file (`v2::foo`, `v2::bar`), and each file is generated exactly as a single-file version would be (so each has its own `Request` and `Response`). Files in a folder can reference each other's types through the module prefix, e.g. `module = "super::foo"`. Folders are only scanned one level deep.
+
 This is useful when a protocol needs to maintain compatibility with older clients or servers.
 
 The generated API exposes the available versions so the application can determine which set of generated types should be used.

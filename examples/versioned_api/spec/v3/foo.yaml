@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=../../../../schemas/spec-schema.json
+
+types:
+  definitions:
+    - kind: Struct
+      name:
+        name: Point
+      fields:
+        - name: x
+          type:
+            name: f64
+        - name: y
+          type:
+            name: f64
+
+requests:
+  name:
+    name: Request
+  variants:
+    - kind: Tuple
+      name:
+        name: Point
+      types:
+        - name: Point
+
+responses:
+  name:
+    name: Response
+  variants:
+    - kind: Tuple
+      name:
+        name: Point
+      types:
+        - name: Point

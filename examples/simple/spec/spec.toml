@@ -55,6 +55,36 @@ len = 2
 [types.definitions.fields.type.of.of]
 name = "bool"
 
+[[types.definitions.fields]]
+name = "label"
+
+[types.definitions.fields.type]
+kind = "String"
+bound = "crate::MAX_LABEL_LEN"
+
+[[types.definitions.fields]]
+name = "tags"
+
+[types.definitions.fields.type]
+kind = "BTreeMap"
+bound = 4
+
+[types.definitions.fields.type.key]
+name = "u8"
+
+[types.definitions.fields.type.value]
+kind = "String"
+
+[[types.definitions.fields]]
+name = "ids"
+
+[types.definitions.fields.type]
+kind = "HashSet"
+bound = 8
+
+[types.definitions.fields.type.of]
+name = "u32"
+
 
 # 1. Test Simple Struct
 [[types.definitions]]

@@ -49,7 +49,7 @@ impl Display for TypeName {
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(untagged)]
 pub enum FieldType {
-    /// A structured type (named, array or vec) selected by `kind`.
+    /// A structured type (named, array, vec, string, map or set) selected by `kind`.
     Kinded(KindedType),
     /// A named type without an explicit `kind`.
     Plain(TypeName),
@@ -71,43 +71,118 @@ pub enum KindedType {
     },
     /// A `Vec<T>`.
     Vec {
-        /// Maximum length, emitted as `#[bound(N)]`. Only honored on a top-level
-        /// field or tuple element, not on a nested `Vec`.
+        /// Maximum length, emitted as `broto::Bounded<Vec<T>, N>`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        bound: Option<u16>,
+        bound: Option<Bound>,
+        /// The element type.
+        of: Box<FieldType>,
+    },
+    /// A `String`.
+    String {
+        /// Maximum length in bytes, emitted as `broto::Bounded<String, N>`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bound: Option<Bound>,
+    },
+    /// A `HashMap<K, V>`.
+    HashMap {
+        /// Maximum length, emitted as `broto::Bounded<HashMap<K, V>, N>`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bound: Option<Bound>,
+        /// The key type.
+        key: Box<FieldType>,
+        /// The value type.
+        value: Box<FieldType>,
+    },
+    /// A `BTreeMap<K, V>`.
+    BTreeMap {
+        /// Maximum length, emitted as `broto::Bounded<BTreeMap<K, V>, N>`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bound: Option<Bound>,
+        /// The key type.
+        key: Box<FieldType>,
+        /// The value type.
+        value: Box<FieldType>,
+    },
+    /// A `HashSet<T>`.
+    HashSet {
+        /// Maximum length, emitted as `broto::Bounded<HashSet<T>, N>`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bound: Option<Bound>,
+        /// The element type.
+        of: Box<FieldType>,
+    },
+    /// A `BTreeSet<T>`.
+    BTreeSet {
+        /// Maximum length, emitted as `broto::Bounded<BTreeSet<T>, N>`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        bound: Option<Bound>,
         /// The element type.
         of: Box<FieldType>,
     },
 }
 
-impl FieldType {
-    /// The `#[bound(N)]` attribute for this type, if it is a bounded `Vec`.
-    fn bound_attr(&self) -> Option<String> {
+/// A maximum collection length.
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum Bound {
+    /// A literal length.
+    Len(usize),
+    /// The path of a `usize` constant, e.g. `MAX_IDS` or `crate::limits::MAX_IDS`.
+    /// It must resolve in the module the type is generated into.
+    Const(String),
+}
+
+impl Display for Bound {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            FieldType::Kinded(KindedType::Vec {
-                bound: Some(bound), ..
-            }) => Some(format!("#[bound({bound})]")),
-            _ => None,
+            Bound::Len(len) => write!(f, "{len}"),
+            Bound::Const(path) => write!(f, "{{ {path} }}"),
         }
     }
+}
 
-    /// The type followed by its optional bound attribute prefix, e.g. `#[bound(4)] Vec<u8>`.
-    fn with_bound(&self) -> String {
-        match self.bound_attr() {
-            Some(attr) => format!("{attr} {self}"),
-            None => self.to_string(),
-        }
+/// Writes `collection`, wrapped in `broto::Bounded` when a bound is given.
+fn write_bounded(
+    f: &mut std::fmt::Formatter<'_>,
+    bound: &Option<Bound>,
+    collection: impl Display,
+) -> std::fmt::Result {
+    match bound {
+        Some(bound) => write!(f, "::broto::Bounded<{collection}, {bound}>"),
+        None => write!(f, "{collection}"),
     }
 }
 
 impl Display for FieldType {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        use KindedType::*;
         match self {
-            FieldType::Plain(name) | FieldType::Kinded(KindedType::Named(name)) => {
-                write!(f, "{name}")
+            FieldType::Plain(name) | FieldType::Kinded(Named(name)) => write!(f, "{name}"),
+            FieldType::Kinded(Array { len, of }) => write!(f, "[{of}; {len}]"),
+            FieldType::Kinded(Vec { bound, of }) => {
+                write_bounded(f, bound, format_args!("Vec<{of}>"))
             }
-            FieldType::Kinded(KindedType::Array { len, of }) => write!(f, "[{of}; {len}]"),
-            FieldType::Kinded(KindedType::Vec { of, .. }) => write!(f, "Vec<{of}>"),
+            FieldType::Kinded(String { bound }) => write_bounded(f, bound, "String"),
+            FieldType::Kinded(HashMap { bound, key, value }) => write_bounded(
+                f,
+                bound,
+                format_args!("::std::collections::HashMap<{key}, {value}>"),
+            ),
+            FieldType::Kinded(BTreeMap { bound, key, value }) => write_bounded(
+                f,
+                bound,
+                format_args!("::std::collections::BTreeMap<{key}, {value}>"),
+            ),
+            FieldType::Kinded(HashSet { bound, of }) => write_bounded(
+                f,
+                bound,
+                format_args!("::std::collections::HashSet<{of}>"),
+            ),
+            FieldType::Kinded(BTreeSet { bound, of }) => write_bounded(
+                f,
+                bound,
+                format_args!("::std::collections::BTreeSet<{of}>"),
+            ),
         }
     }
 }
@@ -123,9 +198,6 @@ pub struct Field {
 
 impl Display for Field {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        if let Some(attr) = self.r#type.bound_attr() {
-            write!(f, "{attr} ")?;
-        }
         write!(f, "pub {}: {}", self.name, self.r#type)
     }
 }
@@ -166,9 +238,9 @@ impl Display for TupleDefinition {
         writeln!(f, "pub struct {}(", self.name)?;
         for (i, t) in self.types.iter().enumerate() {
             if i < self.types.len() - 1 {
-                writeln!(f, "{},", t.with_bound())?;
+                writeln!(f, "{t},")?;
             } else {
-                writeln!(f, "{}", t.with_bound())?;
+                writeln!(f, "{t}")?;
             }
         }
         writeln!(f, ");")
@@ -218,11 +290,7 @@ impl Display for EnumVariant {
 
                 write!(f, "\t{} {{\n", name)?;
                 for field in fields {
-                    write!(f, "\t\t")?;
-                    if let Some(attr) = field.r#type.bound_attr() {
-                        write!(f, "{attr} ")?;
-                    }
-                    writeln!(f, "{}: {},", field.name, field.r#type)?;
+                    writeln!(f, "\t\t{}: {},", field.name, field.r#type)?;
                 }
                 writeln!(f, "\t}},")
             }
@@ -235,7 +303,7 @@ impl Display for EnumVariant {
                     if i > 0 {
                         write!(f, ", ")?;
                     }
-                    write!(f, "{}", r#type.with_bound())?;
+                    write!(f, "{}", r#type)?;
                 }
                 writeln!(f, "),")
             }

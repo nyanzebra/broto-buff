@@ -3,9 +3,11 @@
 pub struct Packet {
     pub valid: bool,
     pub mac: [u8; 6],
-    #[bound(16)]
-    pub samples: Vec<u16>,
+    pub samples: ::broto::Bounded<Vec<u16>, 16>,
     pub pairs: Vec<[bool; 2]>,
+    pub label: ::broto::Bounded<String, { crate::MAX_LABEL_LEN }>,
+    pub tags: ::broto::Bounded<::std::collections::BTreeMap<u8, String>, 4>,
+    pub ids: ::broto::Bounded<::std::collections::HashSet<u32>, 8>,
 }
 
 #[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]

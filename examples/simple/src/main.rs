@@ -1,9 +1,11 @@
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, HashSet, VecDeque};
 
 use broto::{Decode, DecodeExt as _, Encode};
 
 mod api;
 use api::{spec::*, *};
+
+const MAX_LABEL_LEN: usize = 32;
 
 fn main() {
     let mut buffer = VecDeque::with_capacity(1024);
@@ -28,9 +30,15 @@ fn main() {
     let packet = Packet {
         valid: true,
         mac: [0xde, 0xad, 0xbe, 0xef, 0x00, 0x01],
-        samples: vec![1, 2, 3],
+        samples: vec![1, 2, 3].try_into().unwrap(),
         pairs: vec![[true, false], [false, true]],
+        label: "hello".to_string().try_into().unwrap(),
+        tags: BTreeMap::from([(1, "a".to_string())]).try_into().unwrap(),
+        ids: HashSet::from([7, 9]).try_into().unwrap(),
     };
     packet.encode(&mut buffer).unwrap();
     assert_eq!(packet, Packet::decode(&mut buffer).unwrap());
+
+    let too_long = "x".repeat(MAX_LABEL_LEN + 1);
+    assert!(broto::Bounded::<String, MAX_LABEL_LEN>::try_from(too_long).is_err());
 }

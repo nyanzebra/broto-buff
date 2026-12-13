@@ -113,9 +113,9 @@ The specification is represented by `broto_buff::Specification` and describes:
 * enums
 * unit, tuple, and struct enum variants
 * optional explicit enum tags
-* field types: named types (including `bool`), fixed-size arrays (`kind = "Array"`, `len`, `of`), and `Vec`s (`kind = "Vec"`, `of`) with an optional `bound` that emits `#[bound(N)]`
+* field types: named types (including `bool`), fixed-size arrays (`kind = "Array"`, `len`, `of`), `Vec` (`of`), `String`, `HashMap`/`BTreeMap` (`key`, `value`) and `HashSet`/`BTreeSet` (`of`), selected with `kind`. Every collection kind takes an optional `bound` that emits `broto::Bounded<C, N>`. `bound` is either a number or the path of a `usize` constant (e.g. `bound = "crate::MAX_LEN"`) that must resolve where the type is generated.
 
-A field type with no `kind` (`type = { name = "f64" }`) is shorthand for `kind = "Named"`. `bound` applies only to a top-level `Vec` field or tuple element. See `examples/simple/spec/spec.toml` for a `Packet` struct using each form.
+A field type with no `kind` (`type = { name = "f64" }`) is shorthand for `kind = "Named"`. See `examples/simple/spec/spec.toml` for a `Packet` struct using each form.
 
 The authoritative schema is [`schemas/spec-schema.json`](schemas/spec-schema.json).
 

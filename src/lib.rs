@@ -686,7 +686,7 @@ mod tests {
 
     use std::fs::write;
 
-    use schemars::schema_for;
+    use schemars::generate::SchemaSettings;
 
     use super::*;
 
@@ -704,7 +704,9 @@ mod tests {
 
     #[test]
     fn schema() {
-        let schema = schema_for!(Specification);
+        let schema = SchemaSettings::draft07()
+            .into_generator()
+            .into_root_schema_for::<Specification>();
         let json = serde_json::to_string_pretty(&schema).unwrap();
         write("schemas/spec-schema.json", json).unwrap();
     }

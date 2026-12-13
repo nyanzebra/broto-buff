@@ -1,5 +1,5 @@
 {
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Specification",
   "description": "Represents the entire specification, including type definitions and requests/responses.\n\nA specification is one of: `types` only, `requests` and `responses` listed by hand,\nor a `group` of `calls`, from which those are generated.",
   "type": "object",
@@ -8,14 +8,14 @@
       "description": "The calls of the group, in wire order.",
       "type": "array",
       "items": {
-        "$ref": "#/$defs/CallDefinition"
+        "$ref": "#/definitions/CallDefinition"
       }
     },
     "error": {
       "description": "What a failed call of the group answers with, unless the call sets its own.",
       "anyOf": [
         {
-          "$ref": "#/$defs/FieldType"
+          "$ref": "#/definitions/FieldType"
         },
         {
           "type": "null"
@@ -42,7 +42,7 @@
       "description": "Wraps the group's calls in a hand-written protocol instead of the folder's.",
       "anyOf": [
         {
-          "$ref": "#/$defs/Parent"
+          "$ref": "#/definitions/Parent"
         },
         {
           "type": "null"
@@ -53,7 +53,7 @@
       "description": "Derives and attributes of the group's `Request` and `Response` enums, which have no\nentry of their own. In a folder's `mod` file, those of its top-level `Request` and\n`Response`.",
       "anyOf": [
         {
-          "$ref": "#/$defs/ProtocolOptions"
+          "$ref": "#/definitions/ProtocolOptions"
         },
         {
           "type": "null"
@@ -64,7 +64,7 @@
       "description": "The enum definition for requests. Not used with `group`.",
       "anyOf": [
         {
-          "$ref": "#/$defs/EnumDefinition"
+          "$ref": "#/definitions/EnumDefinition"
         },
         {
           "type": "null"
@@ -75,7 +75,7 @@
       "description": "The enum definition for responses. Not used with `group`.",
       "anyOf": [
         {
-          "$ref": "#/$defs/EnumDefinition"
+          "$ref": "#/definitions/EnumDefinition"
         },
         {
           "type": "null"
@@ -84,7 +84,11 @@
     },
     "types": {
       "description": "The collection of type definitions and modules.",
-      "$ref": "#/$defs/Types",
+      "allOf": [
+        {
+          "$ref": "#/definitions/Types"
+        }
+      ],
       "default": {
         "definitions": []
       }
@@ -98,7 +102,7 @@
     }
   },
   "additionalProperties": false,
-  "$defs": {
+  "definitions": {
     "AliasDefinition": {
       "description": "Represents a type alias, e.g. a bounded collection that several types share.",
       "type": "object",
@@ -119,11 +123,19 @@
         },
         "name": {
           "description": "The name of the alias.",
-          "$ref": "#/$defs/TypeName"
+          "allOf": [
+            {
+              "$ref": "#/definitions/TypeName"
+            }
+          ]
         },
         "type": {
           "description": "The type it stands for, which can carry a `bound`.",
-          "$ref": "#/$defs/FieldType"
+          "allOf": [
+            {
+              "$ref": "#/definitions/FieldType"
+            }
+          ]
         }
       },
       "required": [
@@ -175,7 +187,7 @@
           "description": "What a failed call answers with. Overrides the group's `error`.",
           "anyOf": [
             {
-              "$ref": "#/$defs/FieldType"
+              "$ref": "#/definitions/FieldType"
             },
             {
               "type": "null"
@@ -186,7 +198,7 @@
           "description": "The fields of the call.",
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Field"
+            "$ref": "#/definitions/Field"
           }
         },
         "meta": {
@@ -204,7 +216,7 @@
           "description": "What a successful call answers with. Required.",
           "anyOf": [
             {
-              "$ref": "#/$defs/FieldType"
+              "$ref": "#/definitions/FieldType"
             },
             {
               "type": "null"
@@ -254,13 +266,17 @@
         },
         "name": {
           "description": "The name of the enum.",
-          "$ref": "#/$defs/TypeName"
+          "allOf": [
+            {
+              "$ref": "#/definitions/TypeName"
+            }
+          ]
         },
         "variants": {
           "description": "The variants in the enum.",
           "type": "array",
           "items": {
-            "$ref": "#/$defs/EnumVariant"
+            "$ref": "#/definitions/EnumVariant"
           }
         }
       },
@@ -293,7 +309,7 @@
               "description": "The fields of the struct.",
               "type": "array",
               "items": {
-                "$ref": "#/$defs/Field"
+                "$ref": "#/definitions/Field"
               }
             },
             "kind": {
@@ -302,7 +318,11 @@
             },
             "name": {
               "description": "The name of the struct.",
-              "$ref": "#/$defs/TypeName"
+              "allOf": [
+                {
+                  "$ref": "#/definitions/TypeName"
+                }
+              ]
             },
             "tag": {
               "description": "The tag value, if any.",
@@ -344,7 +364,11 @@
             },
             "name": {
               "description": "The name of the tuple.",
-              "$ref": "#/$defs/TypeName"
+              "allOf": [
+                {
+                  "$ref": "#/definitions/TypeName"
+                }
+              ]
             },
             "tag": {
               "description": "The tag value, if any.",
@@ -360,7 +384,7 @@
               "description": "The elements of the tuple.",
               "type": "array",
               "items": {
-                "$ref": "#/$defs/TupleField"
+                "$ref": "#/definitions/TupleField"
               }
             }
           },
@@ -394,7 +418,11 @@
             },
             "name": {
               "description": "The name of the unit variant.",
-              "$ref": "#/$defs/TypeName"
+              "allOf": [
+                {
+                  "$ref": "#/definitions/TypeName"
+                }
+              ]
             },
             "tag": {
               "description": "The tag value, if any.",
@@ -438,7 +466,11 @@
         },
         "type": {
           "description": "The type of the field.",
-          "$ref": "#/$defs/FieldType"
+          "allOf": [
+            {
+              "$ref": "#/definitions/FieldType"
+            }
+          ]
         }
       },
       "additionalProperties": false,
@@ -452,11 +484,19 @@
       "anyOf": [
         {
           "description": "A structured type (named, array, vec, string, map or set) selected by `kind`.",
-          "$ref": "#/$defs/KindedType"
+          "allOf": [
+            {
+              "$ref": "#/definitions/KindedType"
+            }
+          ]
         },
         {
           "description": "A named type without an explicit `kind`.",
-          "$ref": "#/$defs/TypeName"
+          "allOf": [
+            {
+              "$ref": "#/definitions/TypeName"
+            }
+          ]
         }
       ]
     },
@@ -472,7 +512,11 @@
               "const": "Named"
             }
           },
-          "$ref": "#/$defs/TypeName",
+          "allOf": [
+            {
+              "$ref": "#/definitions/TypeName"
+            }
+          ],
           "required": [
             "kind"
           ]
@@ -493,7 +537,11 @@
             },
             "of": {
               "description": "The element type.",
-              "$ref": "#/$defs/FieldType"
+              "allOf": [
+                {
+                  "$ref": "#/definitions/FieldType"
+                }
+              ]
             }
           },
           "required": [
@@ -525,7 +573,11 @@
             },
             "of": {
               "description": "The wrapped type.",
-              "$ref": "#/$defs/FieldType"
+              "allOf": [
+                {
+                  "$ref": "#/definitions/FieldType"
+                }
+              ]
             }
           },
           "required": [
@@ -539,7 +591,11 @@
           "properties": {
             "err": {
               "description": "The type of the `Err` case.",
-              "$ref": "#/$defs/FieldType"
+              "allOf": [
+                {
+                  "$ref": "#/definitions/FieldType"
+                }
+              ]
             },
             "kind": {
               "type": "string",
@@ -547,7 +603,11 @@
             },
             "ok": {
               "description": "The type of the `Ok` case.",
-              "$ref": "#/$defs/FieldType"
+              "allOf": [
+                {
+                  "$ref": "#/definitions/FieldType"
+                }
+              ]
             }
           },
           "required": [
@@ -564,7 +624,7 @@
               "description": "Maximum length, emitted as `broto::Bounded<Vec<T>, N>`.",
               "anyOf": [
                 {
-                  "$ref": "#/$defs/Bound"
+                  "$ref": "#/definitions/Bound"
                 },
                 {
                   "type": "null"
@@ -577,7 +637,11 @@
             },
             "of": {
               "description": "The element type.",
-              "$ref": "#/$defs/FieldType"
+              "allOf": [
+                {
+                  "$ref": "#/definitions/FieldType"
+                }
+              ]
             }
           },
           "required": [
@@ -593,7 +657,7 @@
               "description": "Maximum length in bytes, emitted as `broto::Bounded<String, N>`.",
               "anyOf": [
                 {
-                  "$ref": "#/$defs/Bound"
+                  "$ref": "#/definitions/Bound"
                 },
                 {
                   "type": "null"
@@ -617,7 +681,7 @@
               "description": "Maximum length, emitted as `broto::Bounded<HashMap<K, V>, N>`.",
               "anyOf": [
                 {
-                  "$ref": "#/$defs/Bound"
+                  "$ref": "#/definitions/Bound"
                 },
                 {
                   "type": "null"
@@ -626,7 +690,11 @@
             },
             "key": {
               "description": "The key type.",
-              "$ref": "#/$defs/FieldType"
+              "allOf": [
+                {
+                  "$ref": "#/definitions/FieldType"
+                }
+              ]
             },
             "kind": {
               "type": "string",
@@ -634,7 +702,11 @@
             },
             "value": {
               "description": "The value type.",
-              "$ref": "#/$defs/FieldType"
+              "allOf": [
+                {
+                  "$ref": "#/definitions/FieldType"
+                }
+              ]
             }
           },
           "required": [
@@ -651,7 +723,7 @@
               "description": "Maximum length, emitted as `broto::Bounded<BTreeMap<K, V>, N>`.",
               "anyOf": [
                 {
-                  "$ref": "#/$defs/Bound"
+                  "$ref": "#/definitions/Bound"
                 },
                 {
                   "type": "null"
@@ -660,7 +732,11 @@
             },
             "key": {
               "description": "The key type.",
-              "$ref": "#/$defs/FieldType"
+              "allOf": [
+                {
+                  "$ref": "#/definitions/FieldType"
+                }
+              ]
             },
             "kind": {
               "type": "string",
@@ -668,7 +744,11 @@
             },
             "value": {
               "description": "The value type.",
-              "$ref": "#/$defs/FieldType"
+              "allOf": [
+                {
+                  "$ref": "#/definitions/FieldType"
+                }
+              ]
             }
           },
           "required": [
@@ -685,7 +765,7 @@
               "description": "Maximum length, emitted as `broto::Bounded<HashSet<T>, N>`.",
               "anyOf": [
                 {
-                  "$ref": "#/$defs/Bound"
+                  "$ref": "#/definitions/Bound"
                 },
                 {
                   "type": "null"
@@ -698,7 +778,11 @@
             },
             "of": {
               "description": "The element type.",
-              "$ref": "#/$defs/FieldType"
+              "allOf": [
+                {
+                  "$ref": "#/definitions/FieldType"
+                }
+              ]
             }
           },
           "required": [
@@ -714,7 +798,7 @@
               "description": "Maximum length, emitted as `broto::Bounded<BTreeSet<T>, N>`.",
               "anyOf": [
                 {
-                  "$ref": "#/$defs/Bound"
+                  "$ref": "#/definitions/Bound"
                 },
                 {
                   "type": "null"
@@ -727,7 +811,11 @@
             },
             "of": {
               "description": "The element type.",
-              "$ref": "#/$defs/FieldType"
+              "allOf": [
+                {
+                  "$ref": "#/definitions/FieldType"
+                }
+              ]
             }
           },
           "required": [
@@ -745,7 +833,7 @@
           "description": "The submodules in the module.",
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Module"
+            "$ref": "#/definitions/Module"
           }
         },
         "name": {
@@ -756,7 +844,7 @@
           "description": "The type definitions in the module.",
           "type": "array",
           "items": {
-            "$ref": "#/$defs/TypeDefinition"
+            "$ref": "#/definitions/TypeDefinition"
           }
         }
       },
@@ -836,12 +924,16 @@
           "description": "The fields of the struct.",
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Field"
+            "$ref": "#/definitions/Field"
           }
         },
         "name": {
           "description": "The name of the struct.",
-          "$ref": "#/$defs/TypeName"
+          "allOf": [
+            {
+              "$ref": "#/definitions/TypeName"
+            }
+          ]
         }
       },
       "required": [
@@ -875,13 +967,17 @@
         },
         "name": {
           "description": "The name of the tuple.",
-          "$ref": "#/$defs/TypeName"
+          "allOf": [
+            {
+              "$ref": "#/definitions/TypeName"
+            }
+          ]
         },
         "types": {
           "description": "The elements of the tuple.",
           "type": "array",
           "items": {
-            "$ref": "#/$defs/TupleField"
+            "$ref": "#/definitions/TupleField"
           }
         }
       },
@@ -913,7 +1009,11 @@
             },
             "type": {
               "description": "The type of the element.",
-              "$ref": "#/$defs/FieldType"
+              "allOf": [
+                {
+                  "$ref": "#/definitions/FieldType"
+                }
+              ]
             },
             "vis": {
               "description": "The visibility of the element, e.g. `pub` or `pub(crate)`. Private if not set.\nNot allowed on enum variants, whose elements follow the enum.",
@@ -929,7 +1029,11 @@
         },
         {
           "description": "A bare, private type.",
-          "$ref": "#/$defs/FieldType"
+          "allOf": [
+            {
+              "$ref": "#/definitions/FieldType"
+            }
+          ]
         }
       ]
     },
@@ -945,7 +1049,11 @@
               "const": "Enum"
             }
           },
-          "$ref": "#/$defs/EnumDefinition",
+          "allOf": [
+            {
+              "$ref": "#/definitions/EnumDefinition"
+            }
+          ],
           "required": [
             "kind"
           ]
@@ -959,7 +1067,11 @@
               "const": "Struct"
             }
           },
-          "$ref": "#/$defs/StructDefinition",
+          "allOf": [
+            {
+              "$ref": "#/definitions/StructDefinition"
+            }
+          ],
           "required": [
             "kind"
           ]
@@ -973,7 +1085,11 @@
               "const": "Tuple"
             }
           },
-          "$ref": "#/$defs/TupleDefinition",
+          "allOf": [
+            {
+              "$ref": "#/definitions/TupleDefinition"
+            }
+          ],
           "required": [
             "kind"
           ]
@@ -987,7 +1103,11 @@
               "const": "Alias"
             }
           },
-          "$ref": "#/$defs/AliasDefinition",
+          "allOf": [
+            {
+              "$ref": "#/definitions/AliasDefinition"
+            }
+          ],
           "required": [
             "kind"
           ]
@@ -1023,14 +1143,14 @@
           "type": "array",
           "default": [],
           "items": {
-            "$ref": "#/$defs/TypeDefinition"
+            "$ref": "#/definitions/TypeDefinition"
           }
         },
         "modules": {
           "description": "The submodules in the global module.",
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Module"
+            "$ref": "#/definitions/Module"
           }
         }
       },

@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=../../../../../schemas/spec-schema.json
+# `order` puts this group before `account` in the version's Request and Response.
+group: Admin
+order: 1
+error:
+  module: crate
+  name: Reason
+
+calls:
+  - name: Ping
+    derive:
+      - Eq
+    reply:
+      kind: Unit
+  - name: Echo
+    derive:
+      - Eq
+    fields:
+      - name: text
+        type:
+          kind: String
+    reply:
+      kind: String

@@ -1,0 +1,114 @@
+# yaml-language-server: $schema=../../../../schemas/spec-schema.json
+uses:
+  - crate::ids::AccountId
+
+types:
+  definitions:
+    - kind: Struct
+      name:
+        name: Profile
+      doc: |
+        A profile.
+
+        It has a second paragraph.
+      derive:
+        - serde::Serialize
+        - Eq
+      attrs:
+        - "#[non_exhaustive]"
+      fields:
+        - name: owner
+          doc: Who owns it.
+          type:
+            name: AccountId
+        - name: parent
+          attrs:
+            - "#[serde(skip)]"
+          type:
+            kind: Option
+            of:
+              name: AccountId
+              module: crate::ids
+        - name: roles
+          type:
+            kind: Option
+            of:
+              kind: Vec
+              bound: crate::MAX_ROLES
+              of:
+                name: u8
+        - name: outcome
+          type:
+            kind: Result
+            ok:
+              kind: Unit
+            err:
+              name: Reason
+              module: crate
+        - name: names
+          type:
+            kind: Result
+            ok:
+              kind: String
+              bound: 16
+            err:
+              kind: Unit
+        - name: secret
+          type:
+            name: Secret
+            module: crate
+
+    - kind: Tuple
+      name:
+        name: Meters
+      doc: A length.
+      types:
+        - name: u32
+
+    - kind: Enum
+      name:
+        name: Status
+      derive:
+        - Copy
+        - Eq
+        - Hash
+      variants:
+        - kind: Unit
+          name:
+            name: Ok
+          doc: Everything is fine.
+        - kind: Unit
+          name:
+            name: Retry
+          tag: 100
+          attrs:
+            - "#[deprecated]"
+        - kind: Struct
+          name:
+            name: Failed
+          doc: It broke.
+          fields:
+            - name: code
+              doc: The reason.
+              type:
+                name: u16
+
+requests:
+  name:
+    name: Request
+  variants:
+    - kind: Tuple
+      name:
+        name: Profile
+      types:
+        - name: Profile
+
+responses:
+  name:
+    name: Response
+  variants:
+    - kind: Tuple
+      name:
+        name: Status
+      types:
+        - name: Status

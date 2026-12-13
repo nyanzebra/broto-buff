@@ -1,27 +1,80 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Specification",
-  "description": "Represents the entire specification, including type definitions and requests/responses.",
+  "description": "Represents the entire specification, including type definitions and requests/responses.\n\nA specification either lists `requests` and `responses` itself, or is a `group` of `calls`,\nfrom which those are generated.",
   "type": "object",
   "properties": {
+    "calls": {
+      "description": "The calls of the group, in wire order.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/CallDefinition"
+      }
+    },
+    "error": {
+      "description": "What a failed call of the group answers with, unless the call sets its own.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/FieldType"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "group": {
+      "description": "The name of the group of calls. It is the first half of each call's name,\n`<group>.<call>`, and the name of the group in a folder's top-level protocol.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "order": {
+      "description": "The position of the group in its folder's top-level protocol.\nGroups without an `order` come last, by file name.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint32",
+      "minimum": 0
+    },
     "requests": {
-      "description": "The enum definition for requests.",
-      "$ref": "#/$defs/EnumDefinition"
+      "description": "The enum definition for requests. Not used with `group`.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EnumDefinition"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "responses": {
-      "description": "The enum definition for responses.",
-      "$ref": "#/$defs/EnumDefinition"
+      "description": "The enum definition for responses. Not used with `group`.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EnumDefinition"
+        },
+        {
+          "type": "null"
+        }
+      ]
     },
     "types": {
       "description": "The collection of type definitions and modules.",
-      "$ref": "#/$defs/Types"
+      "$ref": "#/$defs/Types",
+      "default": {
+        "definitions": []
+      }
+    },
+    "uses": {
+      "description": "Paths brought in with a `use` at the top of the generated file,\ne.g. `crate::ids::AccountId`.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
     }
   },
-  "required": [
-    "types",
-    "requests",
-    "responses"
-  ],
   "$defs": {
     "Bound": {
       "description": "A maximum collection length.",
@@ -38,10 +91,111 @@
         }
       ]
     },
+    "CallDefinition": {
+      "description": "A call of a group: its fields, and the type of its reply.",
+      "type": "object",
+      "properties": {
+        "attrs": {
+          "description": "Attributes emitted verbatim on the call's struct.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "derive": {
+          "description": "Derives added to the default ones.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "doc": {
+          "description": "The doc comment of the call.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "error": {
+          "description": "What a failed call answers with. Overrides the group's `error`.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldType"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "fields": {
+          "description": "The fields of the call.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Field"
+          }
+        },
+        "meta": {
+          "description": "Free-form metadata. It is accepted, and ignored by the generator.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "name": {
+          "description": "The name of the call, and of the struct generated for it.",
+          "type": "string"
+        },
+        "reply": {
+          "description": "What a successful call answers with. Required.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FieldType"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tag": {
+          "description": "The discriminant of the call in the group's request and response enums.\nDefaults to its position.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
     "EnumDefinition": {
       "description": "Represents an enum definition.",
       "type": "object",
       "properties": {
+        "attrs": {
+          "description": "Attributes emitted verbatim, e.g. `#[non_exhaustive]`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "derive": {
+          "description": "Derives added to the default ones, e.g. `Eq` or `serde::Serialize`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "doc": {
+          "description": "The doc comment of the enum.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "name": {
           "description": "The name of the enum.",
           "$ref": "#/$defs/TypeName"
@@ -65,6 +219,20 @@
           "description": "Represents a struct variant.",
           "type": "object",
           "properties": {
+            "attrs": {
+              "description": "Attributes emitted verbatim on the variant.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "doc": {
+              "description": "The doc comment of the variant.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "fields": {
               "description": "The fields of the struct.",
               "type": "array",
@@ -100,6 +268,20 @@
           "description": "Represents a tuple variant.",
           "type": "object",
           "properties": {
+            "attrs": {
+              "description": "Attributes emitted verbatim on the variant.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "doc": {
+              "description": "The doc comment of the variant.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "kind": {
               "type": "string",
               "const": "Tuple"
@@ -136,6 +318,20 @@
           "description": "Represents a unit variant.",
           "type": "object",
           "properties": {
+            "attrs": {
+              "description": "Attributes emitted verbatim on the variant.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "doc": {
+              "description": "The doc comment of the variant.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "kind": {
               "type": "string",
               "const": "Unit"
@@ -166,6 +362,20 @@
       "description": "Represents a field in a struct or enum.",
       "type": "object",
       "properties": {
+        "attrs": {
+          "description": "Attributes emitted verbatim on the field, e.g. `#[serde(skip)]`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "doc": {
+          "description": "The doc comment of the field.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "name": {
           "description": "The name of the field.",
           "type": "string"
@@ -233,6 +443,60 @@
             "kind",
             "len",
             "of"
+          ]
+        },
+        {
+          "description": "The unit type `()`.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "Unit"
+            }
+          },
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "An `Option<T>`.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "Option"
+            },
+            "of": {
+              "description": "The wrapped type.",
+              "$ref": "#/$defs/FieldType"
+            }
+          },
+          "required": [
+            "kind",
+            "of"
+          ]
+        },
+        {
+          "description": "A `Result<T, E>`.",
+          "type": "object",
+          "properties": {
+            "err": {
+              "description": "The type of the `Err` case.",
+              "$ref": "#/$defs/FieldType"
+            },
+            "kind": {
+              "type": "string",
+              "const": "Result"
+            },
+            "ok": {
+              "description": "The type of the `Ok` case.",
+              "$ref": "#/$defs/FieldType"
+            }
+          },
+          "required": [
+            "kind",
+            "ok",
+            "err"
           ]
         },
         {
@@ -447,6 +711,27 @@
       "description": "Represents a struct definition.",
       "type": "object",
       "properties": {
+        "attrs": {
+          "description": "Attributes emitted verbatim, e.g. `#[non_exhaustive]`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "derive": {
+          "description": "Derives added to the default ones, e.g. `Eq` or `serde::Serialize`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "doc": {
+          "description": "The doc comment of the struct.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "fields": {
           "description": "The fields of the struct.",
           "type": "array",
@@ -467,6 +752,27 @@
       "description": "Represents a struct tuple definition.",
       "type": "object",
       "properties": {
+        "attrs": {
+          "description": "Attributes emitted verbatim, e.g. `#[non_exhaustive]`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "derive": {
+          "description": "Derives added to the default ones, e.g. `Eq` or `serde::Serialize`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "doc": {
+          "description": "The doc comment of the tuple.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "name": {
           "description": "The name of the tuple.",
           "$ref": "#/$defs/TypeName"
@@ -558,6 +864,7 @@
         "definitions": {
           "description": "The type definitions in the global module.",
           "type": "array",
+          "default": [],
           "items": {
             "$ref": "#/$defs/TypeDefinition"
           }
@@ -569,10 +876,7 @@
             "$ref": "#/$defs/Module"
           }
         }
-      },
-      "required": [
-        "definitions"
-      ]
+      }
     }
   }
 }

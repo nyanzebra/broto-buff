@@ -1,0 +1,13 @@
+[package]
+name = "account"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+broto = { git = "https://github.com/nyanzebra/broto", branch = "main", features = ["sync"] }
+# The generated `Call` and `Handler` impls name traits from `broto-buff`, so it is a normal dependency too.
+broto-buff = { path = "../../" }
+
+[build-dependencies]
+broto-buff = { path = "../../", features = ["sync"] }
+yaml_serde = "0.10"

@@ -9,8 +9,21 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use walkdir::WalkDir;
 
+mod protocol;
+pub use protocol::{CallDefinition, SpecError};
+
+mod runtime;
+pub use runtime::{Call, Handler};
+
 const HEADER: &str = "/// This an auto-generated file. Do not edit directly.";
 const DERIVE: &str = "#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]";
+const DEFAULT_DERIVES: [&str; 5] = [
+    "Clone",
+    "Debug",
+    "PartialEq",
+    "broto::Encode",
+    "broto::Decode",
+];
 
 /// Trait for parsing a specification from a string.
 /// Users should implement this trait for their own parsers as this
@@ -68,6 +81,20 @@ pub enum KindedType {
         len: usize,
         /// The element type.
         of: Box<FieldType>,
+    },
+    /// The unit type `()`.
+    Unit,
+    /// An `Option<T>`.
+    Option {
+        /// The wrapped type.
+        of: Box<FieldType>,
+    },
+    /// A `Result<T, E>`.
+    Result {
+        /// The type of the `Ok` case.
+        ok: Box<FieldType>,
+        /// The type of the `Err` case.
+        err: Box<FieldType>,
     },
     /// A `Vec<T>`.
     Vec {
@@ -159,6 +186,9 @@ impl Display for FieldType {
         match self {
             FieldType::Plain(name) | FieldType::Kinded(Named(name)) => write!(f, "{name}"),
             FieldType::Kinded(Array { len, of }) => write!(f, "[{of}; {len}]"),
+            FieldType::Kinded(Unit) => write!(f, "()"),
+            FieldType::Kinded(Option { of }) => write!(f, "Option<{of}>"),
+            FieldType::Kinded(Result { ok, err }) => write!(f, "Result<{ok}, {err}>"),
             FieldType::Kinded(Vec { bound, of }) => {
                 write_bounded(f, bound, format_args!("Vec<{of}>"))
             }
@@ -173,18 +203,50 @@ impl Display for FieldType {
                 bound,
                 format_args!("::std::collections::BTreeMap<{key}, {value}>"),
             ),
-            FieldType::Kinded(HashSet { bound, of }) => write_bounded(
-                f,
-                bound,
-                format_args!("::std::collections::HashSet<{of}>"),
-            ),
-            FieldType::Kinded(BTreeSet { bound, of }) => write_bounded(
-                f,
-                bound,
-                format_args!("::std::collections::BTreeSet<{of}>"),
-            ),
+            FieldType::Kinded(HashSet { bound, of }) => {
+                write_bounded(f, bound, format_args!("::std::collections::HashSet<{of}>"))
+            }
+            FieldType::Kinded(BTreeSet { bound, of }) => {
+                write_bounded(f, bound, format_args!("::std::collections::BTreeSet<{of}>"))
+            }
         }
     }
+}
+
+fn write_doc(f: &mut dyn std::fmt::Write, doc: &Option<String>) -> std::fmt::Result {
+    for line in doc.iter().flat_map(|doc| doc.lines()) {
+        if line.is_empty() {
+            writeln!(f, "///")?;
+        } else {
+            writeln!(f, "/// {line}")?;
+        }
+    }
+    Ok(())
+}
+
+fn write_attrs(f: &mut dyn std::fmt::Write, attrs: &[String]) -> std::fmt::Result {
+    for attr in attrs {
+        writeln!(f, "{attr}")?;
+    }
+    Ok(())
+}
+
+/// Writes the doc comment, derive and attributes of a type.
+fn write_type_header(
+    f: &mut dyn std::fmt::Write,
+    doc: &Option<String>,
+    derive: &[String],
+    attrs: &[String],
+) -> std::fmt::Result {
+    write_doc(f, doc)?;
+    let mut derives: Vec<&str> = DEFAULT_DERIVES.to_vec();
+    for d in derive {
+        if !derives.contains(&d.as_str()) {
+            derives.push(d);
+        }
+    }
+    writeln!(f, "#[derive({})]", derives.join(", "))?;
+    write_attrs(f, attrs)
 }
 
 /// Represents a field in a struct or enum.
@@ -194,11 +256,25 @@ pub struct Field {
     pub name: String,
     /// The type of the field.
     pub r#type: FieldType,
+    /// The doc comment of the field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doc: Option<String>,
+    /// Attributes emitted verbatim on the field, e.g. `#[serde(skip)]`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attrs: Vec<String>,
+}
+
+impl Field {
+    fn write(&self, f: &mut dyn std::fmt::Write, vis: &str) -> std::fmt::Result {
+        write_doc(f, &self.doc)?;
+        write_attrs(f, &self.attrs)?;
+        write!(f, "{vis}{}: {}", self.name, self.r#type)
+    }
 }
 
 impl Display for Field {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "pub {}: {}", self.name, self.r#type)
+        self.write(f, "pub ")
     }
 }
 
@@ -210,14 +286,24 @@ pub struct StructDefinition {
     /// The fields of the struct.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub fields: Vec<Field>,
+    /// The doc comment of the struct.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doc: Option<String>,
+    /// Derives added to the default ones, e.g. `Eq` or `serde::Serialize`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub derive: Vec<String>,
+    /// Attributes emitted verbatim, e.g. `#[non_exhaustive]`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attrs: Vec<String>,
 }
 
 impl Display for StructDefinition {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        writeln!(f, "{}", DERIVE)?;
+        write_type_header(f, &self.doc, &self.derive, &self.attrs)?;
         writeln!(f, "pub struct {} {{", self.name)?;
         for field in &self.fields {
-            writeln!(f, "\t{},", field)?;
+            field.write(f, "pub ")?;
+            writeln!(f, ",")?;
         }
         writeln!(f, "}}")
     }
@@ -230,11 +316,20 @@ pub struct TupleDefinition {
     pub name: TypeName,
     /// The types in the tuple.
     pub types: Vec<FieldType>,
+    /// The doc comment of the tuple.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doc: Option<String>,
+    /// Derives added to the default ones, e.g. `Eq` or `serde::Serialize`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub derive: Vec<String>,
+    /// Attributes emitted verbatim, e.g. `#[non_exhaustive]`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attrs: Vec<String>,
 }
 
 impl Display for TupleDefinition {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        writeln!(f, "{}", DERIVE)?;
+        write_type_header(f, &self.doc, &self.derive, &self.attrs)?;
         writeln!(f, "pub struct {}(", self.name)?;
         for (i, t) in self.types.iter().enumerate() {
             if i < self.types.len() - 1 {
@@ -261,6 +356,12 @@ pub enum EnumVariant {
         /// The fields of the struct.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         fields: Vec<Field>,
+        /// The doc comment of the variant.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        doc: Option<String>,
+        /// Attributes emitted verbatim on the variant.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        attrs: Vec<String>,
     },
     /// Represents a tuple variant.
     Tuple {
@@ -270,6 +371,12 @@ pub enum EnumVariant {
         tag: Option<u8>,
         /// The types in the tuple.
         types: Vec<FieldType>,
+        /// The doc comment of the variant.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        doc: Option<String>,
+        /// Attributes emitted verbatim on the variant.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        attrs: Vec<String>,
     },
     /// Represents a unit variant.
     Unit {
@@ -277,27 +384,57 @@ pub enum EnumVariant {
         name: TypeName,
         /// The tag value, if any.
         tag: Option<u8>,
+        /// The doc comment of the variant.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        doc: Option<String>,
+        /// Attributes emitted verbatim on the variant.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        attrs: Vec<String>,
     },
+}
+
+impl EnumVariant {
+    fn write_head(
+        f: &mut dyn std::fmt::Write,
+        doc: &Option<String>,
+        attrs: &[String],
+        tag: &Option<u8>,
+    ) -> std::fmt::Result {
+        write_doc(f, doc)?;
+        write_attrs(f, attrs)?;
+        if let Some(tag) = tag {
+            writeln!(f, "#[tag({tag})]")?;
+        }
+        Ok(())
+    }
 }
 
 impl Display for EnumVariant {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            EnumVariant::Struct { name, tag, fields } => {
-                if let Some(tag) = tag {
-                    writeln!(f, "#[tag({tag})]")?;
-                }
-
+            EnumVariant::Struct {
+                name,
+                tag,
+                fields,
+                doc,
+                attrs,
+            } => {
+                Self::write_head(f, doc, attrs, tag)?;
                 write!(f, "\t{} {{\n", name)?;
                 for field in fields {
-                    writeln!(f, "\t\t{}: {},", field.name, field.r#type)?;
+                    field.write(f, "")?;
+                    writeln!(f, ",")?;
                 }
                 writeln!(f, "\t}},")
             }
-            EnumVariant::Tuple { name, tag, types } => {
-                if let Some(tag) = tag {
-                    writeln!(f, "#[tag({tag})]")?;
-                }
+            EnumVariant::Tuple {
+                name,
+                tag,
+                types,
+                doc,
+                attrs,
+            } => {
+                Self::write_head(f, doc, attrs, tag)?;
                 write!(f, "\t{}(", name)?;
                 for (i, r#type) in types.iter().enumerate() {
                     if i > 0 {
@@ -307,10 +444,13 @@ impl Display for EnumVariant {
                 }
                 writeln!(f, "),")
             }
-            EnumVariant::Unit { name, tag } => {
-                if let Some(tag) = tag {
-                    writeln!(f, "#[tag({tag})]")?;
-                }
+            EnumVariant::Unit {
+                name,
+                tag,
+                doc,
+                attrs,
+            } => {
+                Self::write_head(f, doc, attrs, tag)?;
                 writeln!(f, "\t{},", name)
             }
         }
@@ -325,11 +465,20 @@ pub struct EnumDefinition {
     /// The variants in the enum.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub variants: Vec<EnumVariant>,
+    /// The doc comment of the enum.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doc: Option<String>,
+    /// Derives added to the default ones, e.g. `Eq` or `serde::Serialize`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub derive: Vec<String>,
+    /// Attributes emitted verbatim, e.g. `#[non_exhaustive]`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attrs: Vec<String>,
 }
 
 impl Display for EnumDefinition {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        writeln!(f, "{}", DERIVE)?;
+        write_type_header(f, &self.doc, &self.derive, &self.attrs)?;
         writeln!(f, "pub enum {} {{", self.name)?;
         for variant in &self.variants {
             write!(f, "{}", variant)?;
@@ -354,11 +503,11 @@ pub enum TypeDefinition {
 impl Display for TypeDefinition {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            TypeDefinition::Enum(e) => writeln!(f, "{}", e)?,
-            TypeDefinition::Struct(s) => writeln!(f, "{}", s)?,
-            TypeDefinition::Tuple(t) => writeln!(f, "{}", t)?,
-        }
-        Ok(())
+            TypeDefinition::Enum(e) => write!(f, "{e}"),
+            TypeDefinition::Struct(s) => write!(f, "{s}"),
+            TypeDefinition::Tuple(t) => write!(f, "{t}"),
+        }?;
+        writeln!(f)
     }
 }
 
@@ -379,21 +528,21 @@ impl Display for Module {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         writeln!(f, "pub mod {} {{", self.name)?;
         for t in &self.types {
-            writeln!(f, "\t{}", t)?;
+            writeln!(f, "\t{t}")?;
         }
         for m in &self.mods {
-            writeln!(f, "\t{}", m)?;
+            writeln!(f, "\t{m}")?;
         }
-        writeln!(f, "}}")?;
-        Ok(())
+        writeln!(f, "}}")
     }
 }
 
 /// Represents a collection of type definitions and modules.
 /// This is the global module that contains all type definitions and submodules.
-#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Default, Serialize, Deserialize, JsonSchema)]
 pub struct Types {
     /// The type definitions in the global module.
+    #[serde(default)]
     pub definitions: Vec<TypeDefinition>,
     /// The submodules in the global module.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -403,35 +552,55 @@ pub struct Types {
 impl Display for Types {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         for t in &self.definitions {
-            writeln!(f, "{}", t)?;
+            write!(f, "{t}")?;
         }
-
         for m in &self.modules {
-            writeln!(f, "{}", m)?;
+            writeln!(f, "{m}")?;
         }
-
         Ok(())
     }
 }
 
 /// Represents the entire specification, including type definitions and requests/responses.
+///
+/// A specification either lists `requests` and `responses` itself, or is a `group` of `calls`,
+/// from which those are generated.
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct Specification {
     /// The collection of type definitions and modules.
+    #[serde(default)]
     pub types: Types,
-    /// The enum definition for requests.
-    pub requests: EnumDefinition,
-    /// The enum definition for responses.
-    pub responses: EnumDefinition,
+    /// The enum definition for requests. Not used with `group`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub requests: Option<EnumDefinition>,
+    /// The enum definition for responses. Not used with `group`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub responses: Option<EnumDefinition>,
+    /// Paths brought in with a `use` at the top of the generated file,
+    /// e.g. `crate::ids::AccountId`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub uses: Vec<String>,
+    /// The name of the group of calls. It is the first half of each call's name,
+    /// `<group>.<call>`, and the name of the group in a folder's top-level protocol.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
+    /// What a failed call of the group answers with, unless the call sets its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<FieldType>,
+    /// The calls of the group, in wire order.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub calls: Vec<CallDefinition>,
+    /// The position of the group in its folder's top-level protocol.
+    /// Groups without an `order` come last, by file name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub order: Option<u32>,
 }
 
+/// Panics if the specification is not valid; use [`Specification::render`] to get the error.
 impl Display for Specification {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        writeln!(f, "{}", HEADER)?;
-        writeln!(f, "{}", self.types)?;
-        writeln!(f, "{}", self.requests)?;
-        writeln!(f, "{}", self.responses)?;
-        Ok(())
+        let rendered = self.render().map_err(|_| std::fmt::Error)?;
+        f.write_str(&rendered)
     }
 }
 
@@ -515,35 +684,68 @@ where
 
     let names: Vec<String> = versions.iter().map(|v| v.name.clone()).collect();
 
+    // Render everything before touching the output, so that a bad specification
+    // fails the build without wiping the previous output.
+    let mut files = vec![
+        (output_dir.join("version.rs"), make_version_rs(&names)),
+        (output_dir.join("mod.rs"), make_mod_rs(&names)),
+    ];
+    for version in &versions {
+        let invalid = |file: &str, err: SpecError| {
+            std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                format!("{}/{file}: {err}", version.name),
+            )
+        };
+
+        if let Some(spec) = &version.single {
+            let content = spec.render().map_err(|e| invalid(&version.name, e))?;
+            files.push((output_dir.join(format!("{}.rs", version.name)), content));
+            continue;
+        }
+
+        let dir = output_dir.join(&version.name);
+        let mut groups: Vec<protocol::GroupRef> = version
+            .specs
+            .iter()
+            .filter(|(_, spec)| spec.group.is_some())
+            .map(|(module, spec)| protocol::GroupRef { module, spec })
+            .collect();
+        protocol::sort_groups(&mut groups);
+
+        for (name, spec) in &version.specs {
+            let content = spec
+                .render_in(spec.group.is_some())
+                .map_err(|e| invalid(name, e))?;
+            files.push((dir.join(format!("{name}.rs")), content));
+        }
+
+        let members: Vec<String> = version.specs.iter().map(|(n, _)| n.clone()).collect();
+        let mut module = make_submod_rs(&members);
+        if !groups.is_empty() {
+            module.push('\n');
+            module.push_str(&protocol::render_protocol(&groups).map_err(|e| invalid("mod", e))?);
+        }
+        files.push((dir.join("mod.rs"), module));
+    }
+
     _ = remove_dir_all(&output_dir)
         .inspect_err(|e| println!("cargo:warning=failed to remove dir {output_dir:?}: {e}"));
     create_dir_all(&output_dir)
         .inspect_err(|e| println!("cargo:warning=failed to create dir {output_dir:?}: {e}"))?;
 
-    write(output_dir.join("version.rs"), make_version_rs(&names))
-        .inspect_err(|e| println!("cargo:warning=failed to write mod.rs: {e}"))?;
-    rustfmt(&output_dir.join("version.rs"))?;
-
-    for version in &versions {
-        if let Some(spec) = &version.single {
-            write_spec(&output_dir.join(format!("{}.rs", version.name)), spec)?;
-        } else {
-            let dir = output_dir.join(&version.name);
-            create_dir_all(&dir)
+    for (path, content) in &files {
+        if let Some(dir) = path.parent() {
+            create_dir_all(dir)
                 .inspect_err(|e| println!("cargo:warning=failed to create dir {dir:?}: {e}"))?;
-            for (name, spec) in &version.specs {
-                write_spec(&dir.join(format!("{name}.rs")), spec)?;
-            }
-            let members: Vec<String> = version.specs.iter().map(|(n, _)| n.clone()).collect();
-            write(dir.join("mod.rs"), make_submod_rs(&members))
-                .inspect_err(|e| println!("cargo:warning=failed to write mod.rs: {e}"))?;
-            rustfmt(&dir.join("mod.rs"))?;
         }
+        write(path, content)
+            .inspect_err(|e| println!("cargo:warning=failed to write {path:?}: {e}"))?;
     }
-
-    write(output_dir.join("mod.rs"), make_mod_rs(&names))
-        .inspect_err(|e| println!("cargo:warning=failed to write mod.rs: {e}"))?;
-    rustfmt(&output_dir.join("mod.rs"))?;
+    // rustfmt follows `mod` declarations, so it runs once every file exists.
+    for (path, _) in &files {
+        rustfmt(path)?;
+    }
 
     Ok(())
 }
@@ -582,12 +784,6 @@ where
             None
         }
     }
-}
-
-fn write_spec(path: &Path, spec: &Specification) -> std::io::Result<()> {
-    write(path, format!("{spec}"))
-        .inspect_err(|e| println!("cargo:warning=failed to write {path:?}: {e}"))?;
-    rustfmt(path)
 }
 
 fn make_submod_rs(members: &[String]) -> String {
@@ -679,72 +875,33 @@ mod tests {
     }
 
     fn test_spec() -> Specification {
-        Specification {
-            types: Types {
-                definitions: vec![
-                    TypeDefinition::Struct(StructDefinition {
-                        name: TypeName {
-                            name: "Point".to_string(),
-                            module: None,
-                        },
-                        fields: vec![Field {
-                            name: "y".to_string(),
-                            r#type: FieldType::Plain(TypeName {
-                                name: "f64".to_string(),
-                                module: None,
-                            }),
-                        }],
-                    }),
-                    TypeDefinition::Enum(EnumDefinition {
-                        name: TypeName {
-                            name: "Color".to_string(),
-                            module: None,
-                        },
-                        variants: vec![EnumVariant::Unit {
-                            name: TypeName {
-                                name: "Red".to_string(),
-                                module: None,
-                            },
-                            tag: None,
-                        }],
-                    }),
-                    TypeDefinition::Tuple(TupleDefinition {
-                        name: TypeName {
-                            name: "Degrees".to_string(),
-                            module: Some("stuff".to_string()),
-                        },
-                        types: vec![],
-                    }),
-                ],
-                modules: vec![Module {
-                    name: "stuff".to_string(),
-                    types: vec![TypeDefinition::Tuple(TupleDefinition {
-                        name: TypeName {
-                            name: "Degrees".to_string(),
-                            module: None,
-                        },
-                        types: vec![FieldType::Plain(TypeName {
-                            name: "f64".to_string(),
-                            module: None,
-                        })],
-                    })],
-                    mods: vec![],
-                }],
-            },
-            requests: EnumDefinition {
-                name: TypeName {
-                    name: "Request".to_string(),
-                    module: None,
-                },
-                variants: vec![],
-            },
-            responses: EnumDefinition {
-                name: TypeName {
-                    name: "Response".to_string(),
-                    module: None,
-                },
-                variants: vec![],
-            },
-        }
+        yaml_serde::from_str(
+            r#"
+types:
+  definitions:
+    - kind: Struct
+      name: { name: Point }
+      fields:
+        - { name: y, type: { name: f64 } }
+    - kind: Enum
+      name: { name: Color }
+      variants:
+        - { kind: Unit, name: { name: Red } }
+    - kind: Tuple
+      name: { name: Degrees, module: stuff }
+      types: []
+  modules:
+    - name: stuff
+      types:
+        - kind: Tuple
+          name: { name: Degrees }
+          types: [{ name: f64 }]
+requests:
+  name: { name: Request }
+responses:
+  name: { name: Response }
+"#,
+        )
+        .unwrap()
     }
 }

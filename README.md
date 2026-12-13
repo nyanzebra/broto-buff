@@ -236,6 +236,27 @@ When a tag is not specified, the generator leaves the variant untagged and `brot
 
 See the [`broto`](https://github.com/nyanzebra/broto) documentation for details about the resulting wire representation.
 
+## Derives, docs and attributes
+
+Structs, tuple structs, enums and calls accept `doc`, `derive` and `attrs`; fields and enum variants accept `doc` and `attrs`.
+Derives are set per type: they are added to the default `Clone, Debug, PartialEq, broto::Encode, broto::Decode` and de-duplicated, and paths such as `serde::Serialize` are allowed.
+`attrs` are emitted verbatim. A spec may also list `uses` to emit `use` lines at the top of the file.
+
+## `Option`, `Result`, `Unit` and hand-written types
+
+Field kinds `Option { of }`, `Result { ok, err }` and `Unit` are available, and `bound` works on collections nested inside them.
+A type with `module: crate` or `module: crate::ids` is referenced as written and nothing is generated for it.
+
+## Calls
+
+A spec with `group`, `calls` and an `error` type (overridable per call) describes a request/response protocol instead of `requests`/`responses`.
+Each call has `fields`, a required `reply`, and optional `doc`, `derive`, `attrs`, `tag` and `meta` (`meta` is accepted and ignored).
+The generator writes a struct per call, `Request` and `Response` enums in spec order, an `impl broto_buff::Call` per call, `Request::dispatch`, and a `Handlers` trait.
+
+The `Call` and `Handler` traits live in `broto-buff`, so crates using groups need it as a normal dependency, not only a build-dependency.
+
+In a version folder, each file's group becomes a variant of a top-level `Request`/`Response` in `mod.rs` (ordered by `order`, then file name), and each call's `request()` wraps into it.
+
 ## Versioned specifications
 
 `broto-buff` can generate bindings from multiple specification files.
@@ -307,6 +328,10 @@ The repository contains examples demonstrating common usage patterns.
 ### Versioned API
 
 [`examples/versioned_api`](examples/versioned_api) demonstrates generating bindings from multiple specifications and working with protocol versions.
+
+### Calls and groups
+
+[`examples/account`](examples/account) demonstrates a version folder of two call groups (`Account` and `Admin`), hand-written types referenced with `module: crate`, and a single `Handler` implementation per call driven through `dispatch`.
 
 Additional test specifications can be found throughout the repository and are useful references when adding new features to the specification format.
 

@@ -1,0 +1,67 @@
+# yaml-language-server: $schema=../../../../schemas/spec-schema.json
+group: Account
+error:
+  module: crate
+  name: Reason
+
+types:
+  definitions:
+    - kind: Struct
+      name:
+        name: Account
+      fields:
+        - name: name
+          type:
+            kind: String
+            bound: 32
+    - kind: Struct
+      name:
+        name: Page
+      fields:
+        - name: accounts
+          type:
+            kind: Vec
+            bound: 100
+            of:
+              name: Account
+
+calls:
+  - name: Add
+    doc: Makes an account.
+    fields:
+      - name: account
+        type:
+          name: Account
+    reply:
+      name: AccountId
+      module: crate
+  - name: List
+    fields:
+      - name: after
+        type:
+          kind: Option
+          of:
+            name: AccountId
+            module: crate
+    reply:
+      name: Page
+  - name: Remove
+    tag: 10
+    fields:
+      - name: id
+        type:
+          name: AccountId
+          module: crate
+    reply:
+      kind: Vec
+      of:
+        name: SessionId
+        module: crate
+  - name: Touch
+    error:
+      module: crate
+      name: Gone
+    meta:
+      policy: internal
+    reply:
+      kind: Unit

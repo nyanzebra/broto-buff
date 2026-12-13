@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=../../../../schemas/spec-schema.json
+types:
+  definitions:
+    - kind: Alias
+      name:
+        name: Roles
+      doc: The roles of an account.
+      type:
+        kind: Vec
+        bound: crate::MAX_ROLES
+        of:
+          name: u8
+    - kind: Tuple
+      name:
+        name: Secret
+      derive:
+        - Clone
+      types:
+        - type:
+            kind: Vec
+            of:
+              name: u8
+          doc: The raw bytes.
+          attrs:
+            - "#[serde(skip)]"
+          vis: pub(crate)
+        - name: u8
+    - kind: Enum
+      name:
+        name: Shape
+      variants:
+        - kind: Tuple
+          name:
+            name: Dot
+          types:
+            - type:
+                name: u8
+              attrs:
+                - "#[serde(skip)]"

@@ -1,6 +1,6 @@
 /// This an auto-generated file. Do not edit directly.
 mod version {
-    #[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+    #[derive(broto::Encode, broto::Decode)]
     pub enum Version {
         V1,
     }
@@ -8,36 +8,36 @@ mod version {
 pub use version::*;
 pub mod v1 {
     pub mod account {
-        #[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode, Eq)]
+        #[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq, Eq)]
         pub struct Account {
             pub name: ::broto::Bounded<String, 32>,
         }
 
-        #[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode, Eq)]
+        #[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq, Eq)]
         pub struct Page {
             pub accounts: ::broto::Bounded<Vec<Account>, 100>,
         }
 
         /// Makes an account.
-        #[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode, Eq)]
+        #[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq, Eq)]
         pub struct Add {
             pub account: Account,
         }
 
-        #[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode, Eq)]
+        #[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq, Eq)]
         pub struct List {
             pub after: Option<crate::AccountId>,
         }
 
-        #[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode, Eq)]
+        #[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq, Eq)]
         pub struct Remove {
             pub id: crate::AccountId,
         }
 
-        #[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode, Eq)]
+        #[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq, Eq)]
         pub struct Touch {}
 
-        #[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode, Eq)]
+        #[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq, Eq)]
         #[allow(clippy::large_enum_variant)]
         pub enum Request {
             Add(Add),
@@ -46,7 +46,7 @@ pub mod v1 {
             Touch(Touch),
         }
 
-        #[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode, Eq)]
+        #[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq, Eq)]
         #[allow(clippy::large_enum_variant)]
         pub enum Response {
             Add(Result<crate::AccountId, crate::Reason>),
@@ -179,21 +179,21 @@ pub mod v1 {
         }
     }
     pub mod admin {
-        #[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode, Eq)]
+        #[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq, Eq)]
         pub struct Ping {}
 
-        #[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode, Eq)]
+        #[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq, Eq)]
         pub struct Echo {
             pub text: String,
         }
 
-        #[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode, Eq)]
+        #[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq, Eq)]
         pub enum Request {
             Ping(Ping),
             Echo(Echo),
         }
 
-        #[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode, Eq)]
+        #[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq, Eq)]
         pub enum Response {
             Ping(Result<(), crate::Reason>),
             Echo(Result<String, crate::Reason>),
@@ -260,14 +260,14 @@ pub mod v1 {
         impl<H: ::broto_buff::Handler<Ping> + ::broto_buff::Handler<Echo>> Handlers for H {}
     }
 
-    #[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode, Eq)]
+    #[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq, Eq)]
     #[allow(clippy::large_enum_variant)]
     pub enum Request {
         Admin(admin::Request),
         Account(account::Request),
     }
 
-    #[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode, Eq)]
+    #[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq, Eq)]
     #[allow(clippy::large_enum_variant)]
     pub enum Response {
         Admin(admin::Response),

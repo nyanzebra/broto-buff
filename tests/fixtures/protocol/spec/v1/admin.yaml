@@ -7,16 +7,25 @@ error:
   name: Reason
 protocol:
   derive:
+    - Clone
+    - Debug
+    - PartialEq
     - Eq
 
 calls:
   - name: Ping
     derive:
+      - Clone
+      - Debug
+      - PartialEq
       - Eq
     reply:
       kind: Unit
   - name: Echo
     derive:
+      - Clone
+      - Debug
+      - PartialEq
       - Eq
     fields:
       - name: text

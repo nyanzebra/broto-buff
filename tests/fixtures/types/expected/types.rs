@@ -4,7 +4,7 @@ use crate::ids::AccountId;
 /// A profile.
 ///
 /// It has a second paragraph.
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode, serde::Serialize, Eq)]
+#[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq, serde::Serialize, Eq)]
 #[non_exhaustive]
 pub struct Profile {
     /// Who owns it.
@@ -18,10 +18,10 @@ pub struct Profile {
 }
 
 /// A length.
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+#[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq)]
 pub struct Meters(u32);
 
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode, Copy, Eq, Hash)]
+#[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq, Copy, Eq, Hash)]
 pub enum Status {
     /// Everything is fine.
     Ok,
@@ -35,12 +35,12 @@ pub enum Status {
     },
 }
 
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+#[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq)]
 pub enum Request {
     Profile(Profile),
 }
 
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+#[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq)]
 pub enum Response {
     Status(Status),
 }

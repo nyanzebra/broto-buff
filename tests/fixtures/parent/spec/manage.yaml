@@ -16,6 +16,19 @@ calls:
           module: crate
     reply:
       kind: Unit
+    derive:
+      - Clone
+      - Debug
+      - PartialEq
   - name: Count
     reply:
       name: u32
+    derive:
+      - Clone
+      - Debug
+      - PartialEq
+protocol:
+  derive:
+    - Clone
+    - Debug
+    - PartialEq

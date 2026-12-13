@@ -1,19 +1,19 @@
 /// This an auto-generated file. Do not edit directly.
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode, Eq)]
+#[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq, Eq)]
 pub struct Ping {}
 
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode, Eq)]
+#[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq, Eq)]
 pub struct Echo {
     pub text: String,
 }
 
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode, Eq)]
+#[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq, Eq)]
 pub enum Request {
     Ping(Ping),
     Echo(Echo),
 }
 
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode, Eq)]
+#[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq, Eq)]
 pub enum Response {
     Ping(Result<(), crate::Reason>),
     Echo(Result<String, crate::Reason>),

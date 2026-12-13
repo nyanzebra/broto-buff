@@ -15,6 +15,10 @@ types:
           type:
             name: Point
             module: super::foo
+      derive:
+        - Clone
+        - Debug
+        - PartialEq
 
 requests:
   name:
@@ -25,6 +29,10 @@ requests:
         name: Segment
       types:
         - name: Segment
+  derive:
+    - Clone
+    - Debug
+    - PartialEq
 
 responses:
   name:
@@ -35,3 +43,7 @@ responses:
         name: Segment
       types:
         - name: Segment
+  derive:
+    - Clone
+    - Debug
+    - PartialEq

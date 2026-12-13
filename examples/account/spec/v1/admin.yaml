@@ -11,6 +11,10 @@ calls:
   - name: Ping
     reply:
       kind: Unit
+    derive:
+      - Clone
+      - Debug
+      - PartialEq
   - name: Echo
     fields:
       - name: text
@@ -18,3 +22,12 @@ calls:
           kind: String
     reply:
       kind: String
+    derive:
+      - Clone
+      - Debug
+      - PartialEq
+protocol:
+  derive:
+    - Clone
+    - Debug
+    - PartialEq

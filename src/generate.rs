@@ -22,6 +22,8 @@ pub struct Options {
     /// or folder of the input directory, and `pub use version::*` in `mod.rs`.
     /// Turn it off for a directory of protocols that are not versions of one another.
     pub version: bool,
+    /// Derives of the `Version` enum, added to `broto::Encode` and `broto::Decode`.
+    pub version_derive: Vec<String>,
     /// A file to write all the modules to, inlined (`pub mod v1 { pub mod account { .. } }`),
     /// so that it can be `include!`d. This is for generating into `OUT_DIR`:
     /// `include!(concat!(env!("OUT_DIR"), "/generated.rs"));`
@@ -32,6 +34,7 @@ impl Default for Options {
     fn default() -> Self {
         Self {
             version: true,
+            version_derive: vec![],
             inline: None,
         }
     }
@@ -45,6 +48,12 @@ impl Options {
     /// Sets whether `version.rs` is generated.
     pub fn version(mut self, version: bool) -> Self {
         self.version = version;
+        self
+    }
+
+    /// Sets the derives of the `Version` enum, e.g. `["Clone", "Debug", "PartialEq"]`.
+    pub fn version_derive<S: Into<String>>(mut self, derive: impl IntoIterator<Item = S>) -> Self {
+        self.version_derive = derive.into_iter().map(Into::into).collect();
         self
     }
 
@@ -173,7 +182,7 @@ where
         make_mod_rs(&names, options.version),
     )];
     if options.version {
-        files.push((PathBuf::from("version.rs"), make_version_rs(&names)));
+        files.push((PathBuf::from("version.rs"), make_version_rs(&names, &options.version_derive)));
     }
     for version in &versions {
         let invalid = |file: &str, err: SpecError| {
@@ -410,13 +419,14 @@ fn make_mod_rs(versions: &[String], version: bool) -> String {
     content
 }
 
-fn make_version_rs(versions: &[String]) -> String {
+fn make_version_rs(versions: &[String], derive: &[String]) -> String {
     let mut content = String::default();
 
     content.push_str(HEADER);
     content.push('\n');
-    content.push_str(DERIVE);
-    content.push('\n');
+    let mut header = String::new();
+    write_type_header(&mut header, &None, derive, &[]).expect("writing to a String cannot fail");
+    content.push_str(&header);
     content.push_str("pub enum Version {\n");
     for variant in versions.iter().map(|s| s.split('.').next().unwrap_or(s)) {
         content.push('\t');

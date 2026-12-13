@@ -5,6 +5,9 @@ error:
   name: Reason
 protocol:
   derive:
+    - Clone
+    - Debug
+    - PartialEq
     - Eq
   attrs:
     - "#[allow(clippy::large_enum_variant)]"
@@ -15,6 +18,9 @@ types:
       name:
         name: Account
       derive:
+        - Clone
+        - Debug
+        - PartialEq
         - Eq
       fields:
         - name: name
@@ -25,6 +31,9 @@ types:
       name:
         name: Page
       derive:
+        - Clone
+        - Debug
+        - PartialEq
         - Eq
       fields:
         - name: accounts
@@ -38,6 +47,9 @@ calls:
   - name: Add
     doc: Makes an account.
     derive:
+      - Clone
+      - Debug
+      - PartialEq
       - Eq
     fields:
       - name: account
@@ -48,6 +60,9 @@ calls:
       module: crate
   - name: List
     derive:
+      - Clone
+      - Debug
+      - PartialEq
       - Eq
     fields:
       - name: after
@@ -60,6 +75,9 @@ calls:
       name: Page
   - name: Remove
     derive:
+      - Clone
+      - Debug
+      - PartialEq
       - Eq
     fields:
       - name: id
@@ -73,6 +91,9 @@ calls:
         module: crate
   - name: Touch
     derive:
+      - Clone
+      - Debug
+      - PartialEq
       - Eq
     error:
       module: crate

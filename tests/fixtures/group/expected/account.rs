@@ -1,34 +1,34 @@
 /// This an auto-generated file. Do not edit directly.
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+#[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq)]
 pub struct Account {
     pub name: ::broto::Bounded<String, 32>,
 }
 
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+#[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq)]
 pub struct Page {
     pub accounts: ::broto::Bounded<Vec<Account>, 100>,
 }
 
 /// Makes an account.
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+#[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq)]
 pub struct Add {
     pub account: Account,
 }
 
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+#[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq)]
 pub struct List {
     pub after: Option<crate::AccountId>,
 }
 
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+#[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq)]
 pub struct Remove {
     pub id: crate::AccountId,
 }
 
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+#[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq)]
 pub struct Touch {}
 
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+#[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq)]
 pub enum Request {
     Add(Add),
     List(List),
@@ -37,7 +37,7 @@ pub enum Request {
     Touch(Touch),
 }
 
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+#[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq)]
 pub enum Response {
     Add(Result<crate::AccountId, crate::Reason>),
     List(Result<Page, crate::Reason>),

@@ -13,14 +13,8 @@ mod runtime;
 pub use runtime::{Call, Handler};
 
 const HEADER: &str = "/// This an auto-generated file. Do not edit directly.";
-const DERIVE: &str = "#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]";
-const DEFAULT_DERIVES: [&str; 5] = [
-    "Clone",
-    "Debug",
-    "PartialEq",
-    "broto::Encode",
-    "broto::Decode",
-];
+/// The derives every generated type needs for the wire; all others are opt-in per type.
+const DEFAULT_DERIVES: [&str; 2] = ["broto::Encode", "broto::Decode"];
 
 /// Trait for parsing a specification from a string.
 /// Users should implement this trait for their own parsers as this
@@ -276,6 +270,56 @@ impl Display for Field {
     }
 }
 
+/// An element of a tuple struct or tuple variant: a bare type, or a type with a doc comment,
+/// attributes and visibility.
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(untagged)]
+pub enum TupleField {
+    /// A type with extras.
+    Detailed {
+        /// The type of the element.
+        r#type: FieldType,
+        /// The doc comment of the element.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        doc: Option<String>,
+        /// Attributes emitted verbatim on the element, e.g. `#[serde(skip)]`.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        attrs: Vec<String>,
+        /// The visibility of the element, e.g. `pub` or `pub(crate)`. Private if not set.
+        /// Not allowed on enum variants, whose elements follow the enum.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        vis: Option<String>,
+    },
+    /// A bare, private type.
+    Plain(FieldType),
+}
+
+impl TupleField {
+    pub(crate) fn r#type(&self) -> &FieldType {
+        match self {
+            TupleField::Detailed { r#type, .. } | TupleField::Plain(r#type) => r#type,
+        }
+    }
+
+    pub(crate) fn vis(&self) -> Option<&str> {
+        match self {
+            TupleField::Detailed { vis, .. } => vis.as_deref(),
+            TupleField::Plain(_) => None,
+        }
+    }
+
+    fn write(&self, f: &mut dyn std::fmt::Write, with_vis: bool) -> std::fmt::Result {
+        if let TupleField::Detailed { doc, attrs, vis, .. } = self {
+            write_doc(f, doc)?;
+            write_attrs(f, attrs)?;
+            if let (true, Some(vis)) = (with_vis, vis) {
+                write!(f, "{vis} ")?;
+            }
+        }
+        write!(f, "{}", self.r#type())
+    }
+}
+
 /// Represents a struct definition.
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 pub struct StructDefinition {
@@ -287,7 +331,7 @@ pub struct StructDefinition {
     /// The doc comment of the struct.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub doc: Option<String>,
-    /// Derives added to the default ones, e.g. `Eq` or `serde::Serialize`.
+    /// Derives added to `broto::Encode` and `broto::Decode`, e.g. `Clone` or `serde::Serialize`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub derive: Vec<String>,
     /// Attributes emitted verbatim, e.g. `#[non_exhaustive]`.
@@ -312,12 +356,12 @@ impl Display for StructDefinition {
 pub struct TupleDefinition {
     /// The name of the tuple.
     pub name: TypeName,
-    /// The types in the tuple.
-    pub types: Vec<FieldType>,
+    /// The elements of the tuple.
+    pub types: Vec<TupleField>,
     /// The doc comment of the tuple.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub doc: Option<String>,
-    /// Derives added to the default ones, e.g. `Eq` or `serde::Serialize`.
+    /// Derives added to `broto::Encode` and `broto::Decode`, e.g. `Clone` or `serde::Serialize`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub derive: Vec<String>,
     /// Attributes emitted verbatim, e.g. `#[non_exhaustive]`.
@@ -329,12 +373,9 @@ impl Display for TupleDefinition {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write_type_header(f, &self.doc, &self.derive, &self.attrs)?;
         writeln!(f, "pub struct {}(", self.name)?;
-        for (i, t) in self.types.iter().enumerate() {
-            if i < self.types.len() - 1 {
-                writeln!(f, "{t},")?;
-            } else {
-                writeln!(f, "{t}")?;
-            }
+        for t in &self.types {
+            t.write(f, true)?;
+            writeln!(f, ",")?;
         }
         writeln!(f, ");")
     }
@@ -367,8 +408,8 @@ pub enum EnumVariant {
         name: TypeName,
         /// The tag value, if any.
         tag: Option<u8>,
-        /// The types in the tuple.
-        types: Vec<FieldType>,
+        /// The elements of the tuple.
+        types: Vec<TupleField>,
         /// The doc comment of the variant.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         doc: Option<String>,
@@ -438,7 +479,7 @@ impl Display for EnumVariant {
                     if i > 0 {
                         write!(f, ", ")?;
                     }
-                    write!(f, "{}", r#type)?;
+                    r#type.write(f, false)?;
                 }
                 writeln!(f, "),")
             }
@@ -466,7 +507,7 @@ pub struct EnumDefinition {
     /// The doc comment of the enum.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub doc: Option<String>,
-    /// Derives added to the default ones, e.g. `Eq` or `serde::Serialize`.
+    /// Derives added to `broto::Encode` and `broto::Decode`, e.g. `Clone` or `serde::Serialize`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub derive: Vec<String>,
     /// Attributes emitted verbatim, e.g. `#[non_exhaustive]`.
@@ -485,7 +526,30 @@ impl Display for EnumDefinition {
     }
 }
 
-/// Represents a type definition (enum, struct, or tuple).
+/// Represents a type alias, e.g. a bounded collection that several types share.
+#[derive(Debug, Serialize, Deserialize, JsonSchema)]
+pub struct AliasDefinition {
+    /// The name of the alias.
+    pub name: TypeName,
+    /// The type it stands for, which can carry a `bound`.
+    pub r#type: FieldType,
+    /// The doc comment of the alias.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doc: Option<String>,
+    /// Attributes emitted verbatim.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub attrs: Vec<String>,
+}
+
+impl Display for AliasDefinition {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write_doc(f, &self.doc)?;
+        write_attrs(f, &self.attrs)?;
+        writeln!(f, "pub type {} = {};", self.name, self.r#type)
+    }
+}
+
+/// Represents a type definition (enum, struct, tuple, or alias).
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 #[schemars(tag = "kind")]
 #[serde(tag = "kind")]
@@ -496,6 +560,8 @@ pub enum TypeDefinition {
     Struct(StructDefinition),
     /// Represents a tuple definition.
     Tuple(TupleDefinition),
+    /// Represents a type alias.
+    Alias(AliasDefinition),
 }
 
 impl Display for TypeDefinition {
@@ -504,6 +570,7 @@ impl Display for TypeDefinition {
             TypeDefinition::Enum(e) => write!(f, "{e}"),
             TypeDefinition::Struct(s) => write!(f, "{s}"),
             TypeDefinition::Tuple(t) => write!(f, "{t}"),
+            TypeDefinition::Alias(a) => write!(f, "{a}"),
         }?;
         writeln!(f)
     }
@@ -563,8 +630,8 @@ impl Display for Types {
 
 /// Represents the entire specification, including type definitions and requests/responses.
 ///
-/// A specification either lists `requests` and `responses` itself, or is a `group` of `calls`,
-/// from which those are generated.
+/// A specification is one of: `types` only, `requests` and `responses` listed by hand,
+/// or a `group` of `calls`, from which those are generated.
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Specification {

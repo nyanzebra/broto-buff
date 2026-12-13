@@ -251,11 +251,6 @@ fn group_mistakes_are_errors() {
         spec(empty).render(),
         Err(SpecError::NoCalls("Account".to_string()))
     );
-
-    assert_eq!(
-        spec("types: {}").render(),
-        Err(SpecError::MissingRequests)
-    );
 }
 
 #[test]
@@ -295,4 +290,69 @@ fn two_files_for_one_group_are_an_error() {
     assert!(err.to_string().contains("more than one file"), "{err}");
 
     _ = fs::remove_dir_all(&input);
+}
+
+#[test]
+fn aliases_tuple_element_details_and_no_default_derives() {
+    check("shapes");
+}
+
+#[test]
+fn a_specification_may_hold_only_types() {
+    let types = "
+types:
+  definitions:
+    - kind: Struct
+      name: { name: Point }
+";
+    let out = spec(types).render().unwrap();
+    assert!(out.contains("#[derive(broto::Encode, broto::Decode)]\npub struct Point"), "{out}");
+
+    let half = format!("{types}requests: {{ name: {{ name: Request }} }}\n");
+    assert_eq!(spec(&half).render().unwrap_err(), SpecError::MissingRequests);
+}
+
+#[test]
+fn visibility_is_for_tuple_structs_only() {
+    let variant = "
+types:
+  definitions:
+    - kind: Enum
+      name: { name: Shape }
+      variants:
+        - kind: Tuple
+          name: { name: Dot }
+          types: [{ type: { name: u8 }, vis: pub }]
+";
+    let message = spec(variant).render().unwrap_err().to_string();
+    assert!(message.contains("type Shape, variant Dot, element 0"), "{message}");
+
+    let bad = "
+types:
+  definitions:
+    - kind: Tuple
+      name: { name: Id }
+      types: [{ type: { name: u8 }, vis: 'pub; fn x' }]
+";
+    let message = spec(bad).render().unwrap_err().to_string();
+    assert!(message.contains("not a visibility"), "{message}");
+}
+
+#[test]
+fn yaml_anchors_share_derive_lists() {
+    let out = spec(
+        "
+types:
+  definitions:
+    - kind: Struct
+      name: { name: A }
+      derive: &common [Clone, Debug]
+    - kind: Struct
+      name: { name: B }
+      derive: *common
+",
+    )
+    .render()
+    .unwrap();
+    assert_eq!(out.matches("#[derive(broto::Encode, broto::Decode, Clone, Debug)]").count(), 2, "{out}");
 }

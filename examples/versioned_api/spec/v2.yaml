@@ -15,6 +15,10 @@ types:
         - name: y
           type:
             name: f64
+      derive:
+        - Clone
+        - Debug
+        - PartialEq
 
     # 2. Test Nested Struct (Reference to another type)
     - kind: Struct
@@ -27,6 +31,10 @@ types:
         - name: end
           type:
             name: Point
+      derive:
+        - Clone
+        - Debug
+        - PartialEq
 
     # 3. Test Unit Enum (Variants with NO fields)
     - kind: Enum
@@ -42,6 +50,10 @@ types:
         - kind: Unit
           name:
             name: Blue
+      derive:
+        - Clone
+        - Debug
+        - PartialEq
 
     # 4. Test Complex Enum (Variants WITH fields)
     - kind: Enum
@@ -92,6 +104,10 @@ types:
             - name: three
               type:
                 name: Point
+      derive:
+        - Clone
+        - Debug
+        - PartialEq
 
 requests:
   name:
@@ -102,6 +118,10 @@ requests:
         name: Shape
       types:
         - name: Shape
+  derive:
+    - Clone
+    - Debug
+    - PartialEq
 
 responses:
   name:
@@ -112,3 +132,7 @@ responses:
         name: Shape
       types:
         - name: Shape
+  derive:
+    - Clone
+    - Debug
+    - PartialEq

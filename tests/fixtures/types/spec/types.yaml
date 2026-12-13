@@ -12,6 +12,9 @@ types:
 
         It has a second paragraph.
       derive:
+        - Clone
+        - Debug
+        - PartialEq
         - serde::Serialize
         - Eq
       attrs:
@@ -64,11 +67,18 @@ types:
       doc: A length.
       types:
         - name: u32
+      derive:
+        - Clone
+        - Debug
+        - PartialEq
 
     - kind: Enum
       name:
         name: Status
       derive:
+        - Clone
+        - Debug
+        - PartialEq
         - Copy
         - Eq
         - Hash
@@ -102,6 +112,10 @@ requests:
         name: Profile
       types:
         - name: Profile
+  derive:
+    - Clone
+    - Debug
+    - PartialEq
 
 responses:
   name:
@@ -112,3 +126,7 @@ responses:
         name: Status
       types:
         - name: Status
+  derive:
+    - Clone
+    - Debug
+    - PartialEq

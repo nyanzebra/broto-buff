@@ -239,8 +239,33 @@ See the [`broto`](https://github.com/nyanzebra/broto) documentation for details 
 ## Derives, docs and attributes
 
 Structs, tuple structs, enums and calls accept `doc`, `derive` and `attrs`; fields and enum variants accept `doc` and `attrs`.
-Derives are set per type: they are added to the default `Clone, Debug, PartialEq, broto::Encode, broto::Decode` and de-duplicated, and paths such as `serde::Serialize` are allowed.
+Derives are set per type. The only default derives are the ones the wire needs, `broto::Encode` and `broto::Decode`; everything else (`Clone`, `Debug`, `PartialEq`, ...) is listed in `derive`, de-duplicated, and paths such as `serde::Serialize` are allowed. The `Version` enum takes its derives from `Options::version_derive`.
+In YAML, an anchor shares a list between types: `derive: &common [Clone, Debug]`, then `derive: *common`.
 `attrs` are emitted verbatim. A spec may also list `uses` to emit `use` lines at the top of the file.
+
+## Tuple elements and aliases
+
+An element of a tuple struct or tuple variant is either a bare type or a mapping with `type` and optional `doc`, `attrs` and `vis`:
+
+```yaml
+- kind: Tuple
+  name: { name: Secret }
+  types:
+    - type: { kind: Vec, of: { name: u8 } }
+      doc: The raw bytes.
+      attrs: ["#[serde(skip)]"]
+      vis: pub(crate)   # private if not set; only for tuple structs
+```
+
+`kind: Alias` generates `pub type Name = <type>;`, and the type may carry a `bound`:
+
+```yaml
+- kind: Alias
+  name: { name: Roles }
+  type: { kind: Vec, bound: crate::MAX_ROLES, of: { name: u8 } }
+```
+
+A specification may hold only `types`, only `requests` and `responses`, or a `group` of `calls`.
 
 ## `Option`, `Result`, `Unit` and hand-written types
 

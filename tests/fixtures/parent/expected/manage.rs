@@ -1,19 +1,19 @@
 /// This an auto-generated file. Do not edit directly.
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+#[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq)]
 pub struct Reset {
     pub id: crate::AccountId,
 }
 
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+#[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq)]
 pub struct Count {}
 
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+#[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq)]
 pub enum Request {
     Reset(Reset),
     Count(Count),
 }
 
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+#[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq)]
 pub enum Response {
     Reset(Result<(), crate::Reason>),
     Count(Result<u32, crate::Reason>),

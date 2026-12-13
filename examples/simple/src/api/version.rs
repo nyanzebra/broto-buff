@@ -1,5 +1,5 @@
 /// This an auto-generated file. Do not edit directly.
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+#[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq)]
 pub enum Version {
     Spec,
 }

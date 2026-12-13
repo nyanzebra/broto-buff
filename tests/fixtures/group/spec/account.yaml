@@ -14,6 +14,10 @@ types:
           type:
             kind: String
             bound: 32
+      derive:
+        - Clone
+        - Debug
+        - PartialEq
     - kind: Struct
       name:
         name: Page
@@ -24,6 +28,10 @@ types:
             bound: 100
             of:
               name: Account
+      derive:
+        - Clone
+        - Debug
+        - PartialEq
 
 calls:
   - name: Add
@@ -35,6 +43,10 @@ calls:
     reply:
       name: AccountId
       module: crate
+    derive:
+      - Clone
+      - Debug
+      - PartialEq
   - name: List
     fields:
       - name: after
@@ -45,6 +57,10 @@ calls:
             module: crate
     reply:
       name: Page
+    derive:
+      - Clone
+      - Debug
+      - PartialEq
   - name: Remove
     tag: 10
     fields:
@@ -57,6 +73,10 @@ calls:
       of:
         name: SessionId
         module: crate
+    derive:
+      - Clone
+      - Debug
+      - PartialEq
   - name: Touch
     error:
       module: crate
@@ -65,3 +85,12 @@ calls:
       policy: internal
     reply:
       kind: Unit
+    derive:
+      - Clone
+      - Debug
+      - PartialEq
+protocol:
+  derive:
+    - Clone
+    - Debug
+    - PartialEq

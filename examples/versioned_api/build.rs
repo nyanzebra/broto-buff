@@ -15,7 +15,13 @@ fn main() -> std::io::Result<()> {
         }
     }
 
-    broto_buff::generate(Parser, "./spec", "./src/api", "yaml")?;
+    broto_buff::generate_with(
+        Parser,
+        "./spec",
+        "./src/api",
+        "yaml",
+        &broto_buff::Options::new().version_derive(["Clone", "Debug", "PartialEq"]),
+    )?;
 
     Ok(())
 }

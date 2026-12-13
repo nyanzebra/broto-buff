@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Specification",
-  "description": "Represents the entire specification, including type definitions and requests/responses.\n\nA specification either lists `requests` and `responses` itself, or is a `group` of `calls`,\nfrom which those are generated.",
+  "description": "Represents the entire specification, including type definitions and requests/responses.\n\nA specification is one of: `types` only, `requests` and `responses` listed by hand,\nor a `group` of `calls`, from which those are generated.",
   "type": "object",
   "properties": {
     "calls": {
@@ -99,6 +99,38 @@
   },
   "additionalProperties": false,
   "$defs": {
+    "AliasDefinition": {
+      "description": "Represents a type alias, e.g. a bounded collection that several types share.",
+      "type": "object",
+      "properties": {
+        "attrs": {
+          "description": "Attributes emitted verbatim.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "doc": {
+          "description": "The doc comment of the alias.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "The name of the alias.",
+          "$ref": "#/$defs/TypeName"
+        },
+        "type": {
+          "description": "The type it stands for, which can carry a `bound`.",
+          "$ref": "#/$defs/FieldType"
+        }
+      },
+      "required": [
+        "name",
+        "type"
+      ]
+    },
     "Bound": {
       "description": "A maximum collection length.",
       "anyOf": [
@@ -207,7 +239,7 @@
           }
         },
         "derive": {
-          "description": "Derives added to the default ones, e.g. `Eq` or `serde::Serialize`.",
+          "description": "Derives added to `broto::Encode` and `broto::Decode`, e.g. `Clone` or `serde::Serialize`.",
           "type": "array",
           "items": {
             "type": "string"
@@ -325,10 +357,10 @@
               "minimum": 0
             },
             "types": {
-              "description": "The types in the tuple.",
+              "description": "The elements of the tuple.",
               "type": "array",
               "items": {
-                "$ref": "#/$defs/FieldType"
+                "$ref": "#/$defs/TupleField"
               }
             }
           },
@@ -787,7 +819,7 @@
           }
         },
         "derive": {
-          "description": "Derives added to the default ones, e.g. `Eq` or `serde::Serialize`.",
+          "description": "Derives added to `broto::Encode` and `broto::Decode`, e.g. `Clone` or `serde::Serialize`.",
           "type": "array",
           "items": {
             "type": "string"
@@ -828,7 +860,7 @@
           }
         },
         "derive": {
-          "description": "Derives added to the default ones, e.g. `Eq` or `serde::Serialize`.",
+          "description": "Derives added to `broto::Encode` and `broto::Decode`, e.g. `Clone` or `serde::Serialize`.",
           "type": "array",
           "items": {
             "type": "string"
@@ -846,10 +878,10 @@
           "$ref": "#/$defs/TypeName"
         },
         "types": {
-          "description": "The types in the tuple.",
+          "description": "The elements of the tuple.",
           "type": "array",
           "items": {
-            "$ref": "#/$defs/FieldType"
+            "$ref": "#/$defs/TupleField"
           }
         }
       },
@@ -858,8 +890,51 @@
         "types"
       ]
     },
+    "TupleField": {
+      "description": "An element of a tuple struct or tuple variant: a bare type, or a type with a doc comment,\nattributes and visibility.",
+      "anyOf": [
+        {
+          "description": "A type with extras.",
+          "type": "object",
+          "properties": {
+            "attrs": {
+              "description": "Attributes emitted verbatim on the element, e.g. `#[serde(skip)]`.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "doc": {
+              "description": "The doc comment of the element.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "type": {
+              "description": "The type of the element.",
+              "$ref": "#/$defs/FieldType"
+            },
+            "vis": {
+              "description": "The visibility of the element, e.g. `pub` or `pub(crate)`. Private if not set.\nNot allowed on enum variants, whose elements follow the enum.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "description": "A bare, private type.",
+          "$ref": "#/$defs/FieldType"
+        }
+      ]
+    },
     "TypeDefinition": {
-      "description": "Represents a type definition (enum, struct, or tuple).",
+      "description": "Represents a type definition (enum, struct, tuple, or alias).",
       "oneOf": [
         {
           "description": "Represents an enum definition.",
@@ -899,6 +974,20 @@
             }
           },
           "$ref": "#/$defs/TupleDefinition",
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "description": "Represents a type alias.",
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "Alias"
+            }
+          },
+          "$ref": "#/$defs/AliasDefinition",
           "required": [
             "kind"
           ]

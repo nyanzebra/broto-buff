@@ -12,6 +12,9 @@ types:
       name:
         name: Account
       derive:
+        - Clone
+        - Debug
+        - PartialEq
         - Eq
       fields:
         - name: name
@@ -22,6 +25,9 @@ types:
       name:
         name: Page
       derive:
+        - Clone
+        - Debug
+        - PartialEq
         - Eq
       fields:
         - name: accounts
@@ -41,6 +47,10 @@ calls:
     reply:
       name: AccountId
       module: crate
+    derive:
+      - Clone
+      - Debug
+      - PartialEq
   - name: List
     fields:
       - name: after
@@ -51,6 +61,10 @@ calls:
             module: crate
     reply:
       name: Page
+    derive:
+      - Clone
+      - Debug
+      - PartialEq
   - name: Remove
     fields:
       - name: id
@@ -62,6 +76,19 @@ calls:
       of:
         name: SessionId
         module: crate
+    derive:
+      - Clone
+      - Debug
+      - PartialEq
   - name: Touch
     reply:
       kind: Unit
+    derive:
+      - Clone
+      - Debug
+      - PartialEq
+protocol:
+  derive:
+    - Clone
+    - Debug
+    - PartialEq

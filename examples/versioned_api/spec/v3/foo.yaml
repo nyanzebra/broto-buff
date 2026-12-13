@@ -12,6 +12,10 @@ types:
         - name: y
           type:
             name: f64
+      derive:
+        - Clone
+        - Debug
+        - PartialEq
 
 requests:
   name:
@@ -22,6 +26,10 @@ requests:
         name: Point
       types:
         - name: Point
+  derive:
+    - Clone
+    - Debug
+    - PartialEq
 
 responses:
   name:
@@ -32,3 +40,7 @@ responses:
         name: Point
       types:
         - name: Point
+  derive:
+    - Clone
+    - Debug
+    - PartialEq

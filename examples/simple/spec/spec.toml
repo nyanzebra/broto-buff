@@ -11,6 +11,7 @@
 # 0. Test bool, fixed-size arrays and bounded Vecs
 [[types.definitions]]
 kind = "Struct"
+derive = ["Clone", "Debug", "PartialEq"]
 
 [types.definitions.name]
 name = "Packet"
@@ -89,6 +90,7 @@ name = "u32"
 # 1. Test Simple Struct
 [[types.definitions]]
 kind = "Struct"
+derive = ["Clone", "Debug", "PartialEq"]
 
 [types.definitions.name]
 name = "Point"
@@ -109,6 +111,7 @@ name = "f64"
 # 2. Test Nested Struct (Reference to another type)
 [[types.definitions]]
 kind = "Struct"
+derive = ["Clone", "Debug", "PartialEq"]
 
 [types.definitions.name]
 name = "Line"
@@ -129,6 +132,7 @@ name = "Point"
 # 3. Test Unit Enum
 [[types.definitions]]
 kind = "Enum"
+derive = ["Clone", "Debug", "PartialEq"]
 
 [types.definitions.name]
 name = "Color"
@@ -155,6 +159,7 @@ name = "Blue"
 # 4. Test Complex Enum
 [[types.definitions]]
 kind = "Enum"
+derive = ["Clone", "Debug", "PartialEq"]
 
 [types.definitions.name]
 name = "Shape"
@@ -231,6 +236,7 @@ name = "foo"
 # foo::Bar
 [[types.modules.types]]
 kind = "Struct"
+derive = ["Clone", "Debug", "PartialEq"]
 
 [types.modules.types.name]
 name = "Bar"
@@ -245,6 +251,7 @@ name = "f64"
 # foo::Baz
 [[types.modules.types]]
 kind = "Struct"
+derive = ["Clone", "Debug", "PartialEq"]
 
 [types.modules.types.name]
 name = "Baz"
@@ -260,6 +267,7 @@ name = "Bar"
 # Uses definitions from the poo module.
 [[types.modules.types]]
 kind = "Struct"
+derive = ["Clone", "Debug", "PartialEq"]
 
 [types.modules.types.name]
 name = "FooTest"
@@ -289,6 +297,7 @@ name = "poo"
 # poo::Bar
 [[types.modules.types]]
 kind = "Struct"
+derive = ["Clone", "Debug", "PartialEq"]
 
 [types.modules.types.name]
 name = "Bar"
@@ -303,6 +312,7 @@ name = "i32"
 # poo::Baz
 [[types.modules.types]]
 kind = "Struct"
+derive = ["Clone", "Debug", "PartialEq"]
 
 [types.modules.types.name]
 name = "Baz"
@@ -318,6 +328,7 @@ name = "Bar"
 # Uses definitions from the foo module.
 [[types.modules.types]]
 kind = "Struct"
+derive = ["Clone", "Debug", "PartialEq"]
 
 [types.modules.types.name]
 name = "PooTest"
@@ -342,6 +353,7 @@ name = "Baz"
 # ============================================================
 
 [requests]
+derive = ["Clone", "Debug", "PartialEq"]
 
 [requests.name]
 name = "Request"
@@ -361,6 +373,7 @@ name = "Shape"
 # ============================================================
 
 [responses]
+derive = ["Clone", "Debug", "PartialEq"]
 
 [responses.name]
 name = "Response"

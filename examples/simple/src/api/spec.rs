@@ -1,5 +1,5 @@
 /// This an auto-generated file. Do not edit directly.
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+#[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq)]
 pub struct Packet {
     pub valid: bool,
     pub mac: [u8; 6],
@@ -10,26 +10,26 @@ pub struct Packet {
     pub ids: ::broto::Bounded<::std::collections::HashSet<u32>, 8>,
 }
 
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+#[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq)]
 pub struct Point {
     pub x: f64,
     pub y: f64,
 }
 
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+#[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq)]
 pub struct Line {
     pub start: Point,
     pub end: Point,
 }
 
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+#[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq)]
 pub enum Color {
     Red,
     Green,
     Blue,
 }
 
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+#[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq)]
 pub enum Shape {
     Circle(f64),
     Square { side_length: f64 },
@@ -38,17 +38,17 @@ pub enum Shape {
 }
 
 pub mod foo {
-    #[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+    #[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq)]
     pub struct Bar {
         pub value: f64,
     }
 
-    #[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+    #[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq)]
     pub struct Baz {
         pub Bar: Bar,
     }
 
-    #[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+    #[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq)]
     pub struct FooTest {
         pub Bar_from_poo: super::poo::Bar,
         pub Baz_from_poo: super::poo::Baz,
@@ -56,29 +56,29 @@ pub mod foo {
 }
 
 pub mod poo {
-    #[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+    #[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq)]
     pub struct Bar {
         pub value: i32,
     }
 
-    #[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+    #[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq)]
     pub struct Baz {
         pub Bar: Bar,
     }
 
-    #[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+    #[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq)]
     pub struct PooTest {
         pub Bar_from_foo: super::foo::Bar,
         pub Baz_from_foo: super::foo::Baz,
     }
 }
 
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+#[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq)]
 pub enum Request {
     Shape(Shape),
 }
 
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+#[derive(broto::Encode, broto::Decode, Clone, Debug, PartialEq)]
 pub enum Response {
     Shape(Shape),
 }

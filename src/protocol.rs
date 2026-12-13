@@ -13,8 +13,12 @@ const RESERVED: [&str; 3] = ["Request", "Response", "Handlers"];
 /// A problem with a specification, found before any code is generated.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum SpecError {
-    #[error("a specification needs either `requests` and `responses`, or a `group` with `calls`")]
+    #[error("`requests` and `responses` go together; without them a specification has only `types`, or is a `group` with `calls`")]
     MissingRequests,
+    #[error("{0}: a visibility is only for the elements of a tuple struct")]
+    VariantVisibility(String),
+    #[error("{0}: `{1}` is not a visibility, use `pub`, `pub(crate)`, `pub(super)` or `pub(in path)`")]
+    InvalidVisibility(String, String),
     #[error("`calls` and `error` need a `group`")]
     CallsWithoutGroup,
     #[error("group `{0}` cannot have `requests` or `responses`, its calls make them")]
@@ -193,11 +197,34 @@ fn check_fields(location: &str, fields: &[Field]) -> Result<(), SpecError> {
         .try_for_each(|f| check_type(&format!("{location}, field {}", f.name), &f.r#type))
 }
 
-fn check_elements(location: &str, types: &[FieldType]) -> Result<(), SpecError> {
-    types
-        .iter()
-        .enumerate()
-        .try_for_each(|(i, ty)| check_type(&format!("{location}, element {i}"), ty))
+fn check_elements(
+    location: &str,
+    types: &[TupleField],
+    allow_vis: bool,
+) -> Result<(), SpecError> {
+    for (i, field) in types.iter().enumerate() {
+        let location = format!("{location}, element {i}");
+        if let Some(vis) = field.vis() {
+            if !allow_vis {
+                return Err(SpecError::VariantVisibility(location));
+            }
+            if !is_vis(vis) {
+                return Err(SpecError::InvalidVisibility(location, vis.to_string()));
+            }
+        }
+        check_type(&location, field.r#type())?;
+    }
+    Ok(())
+}
+
+fn is_vis(vis: &str) -> bool {
+    match vis {
+        "pub" | "pub(crate)" | "pub(super)" | "pub(self)" => true,
+        _ => vis
+            .strip_prefix("pub(in ")
+            .and_then(|p| p.strip_suffix(')'))
+            .is_some_and(is_path),
+    }
 }
 
 fn check_enum(e: &EnumDefinition) -> Result<(), SpecError> {
@@ -207,7 +234,7 @@ fn check_enum(e: &EnumDefinition) -> Result<(), SpecError> {
                 check_fields(&format!("type {}, variant {name}", e.name), fields)?
             }
             EnumVariant::Tuple { name, types, .. } => {
-                check_elements(&format!("type {}, variant {name}", e.name), types)?
+                check_elements(&format!("type {}, variant {name}", e.name), types, false)?
             }
             EnumVariant::Unit { .. } => {}
         }
@@ -219,7 +246,10 @@ fn check_definitions(definitions: &[TypeDefinition]) -> Result<(), SpecError> {
     for definition in definitions {
         match definition {
             TypeDefinition::Struct(s) => check_fields(&format!("type {}", s.name), &s.fields)?,
-            TypeDefinition::Tuple(t) => check_elements(&format!("type {}", t.name), &t.types)?,
+            TypeDefinition::Tuple(t) => {
+                check_elements(&format!("type {}", t.name), &t.types, true)?
+            }
+            TypeDefinition::Alias(a) => check_type(&format!("type {}", a.name), &a.r#type)?,
             TypeDefinition::Enum(e) => check_enum(e)?,
         }
     }
@@ -276,7 +306,7 @@ impl Specification {
             if self.protocol.is_some() {
                 return Err(SpecError::NeedsGroup("protocol"));
             }
-            if self.requests.is_none() || self.responses.is_none() {
+            if self.requests.is_some() != self.responses.is_some() {
                 return Err(SpecError::MissingRequests);
             }
             return Ok(());
@@ -378,6 +408,7 @@ impl Specification {
 
         match (&self.group, &self.requests, &self.responses) {
             (Some(group), ..) => self.write_group(out, group, wrap),
+            (None, None, None) => Ok(()),
             (None, Some(requests), Some(responses)) => {
                 write!(out, "{requests}")?;
                 writeln!(out)?;

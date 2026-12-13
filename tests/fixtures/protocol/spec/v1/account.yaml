@@ -3,6 +3,11 @@ group: Account
 error:
   module: crate
   name: Reason
+protocol:
+  derive:
+    - Eq
+  attrs:
+    - "#[allow(clippy::large_enum_variant)]"
 
 types:
   definitions:
@@ -32,6 +37,8 @@ types:
 calls:
   - name: Add
     doc: Makes an account.
+    derive:
+      - Eq
     fields:
       - name: account
         type:
@@ -40,6 +47,8 @@ calls:
       name: AccountId
       module: crate
   - name: List
+    derive:
+      - Eq
     fields:
       - name: after
         type:
@@ -50,6 +59,8 @@ calls:
     reply:
       name: Page
   - name: Remove
+    derive:
+      - Eq
     fields:
       - name: id
         type:
@@ -61,6 +72,8 @@ calls:
         name: SessionId
         module: crate
   - name: Touch
+    derive:
+      - Eq
     error:
       module: crate
       name: Gone

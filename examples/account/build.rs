@@ -13,7 +13,12 @@ fn main() -> std::io::Result<()> {
         }
     }
 
-    broto_buff::generate(Parser, "./spec", "./src/api", "yaml")?;
+    // Generated into OUT_DIR, and included from `main.rs` as one file.
+    let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap());
+    let options = broto_buff::Options::new()
+        .version(false)
+        .inline(out.join("generated.rs"));
+    broto_buff::generate_with(Parser, "./spec", out.join("api"), "yaml", &options)?;
 
     Ok(())
 }

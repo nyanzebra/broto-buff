@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=../../../../schemas/spec-schema.json
+# A group wrapped by a hand-written protocol, `crate::privileged`.
+group: Manage
+error:
+  module: crate
+  name: Reason
+parent:
+  module: crate::privileged
+
+calls:
+  - name: Reset
+    fields:
+      - name: id
+        type:
+          name: AccountId
+          module: crate
+    reply:
+      kind: Unit
+  - name: Count
+    reply:
+      name: u32

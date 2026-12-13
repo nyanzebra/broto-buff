@@ -257,6 +257,57 @@ The `Call` and `Handler` traits live in `broto-buff`, so crates using groups nee
 
 In a version folder, each file's group becomes a variant of a top-level `Request`/`Response` in `mod.rs` (ordered by `order`, then file name), and each call's `request()` wraps into it.
 
+### Derives and attributes of the protocol enums
+
+A group's `Request` and `Response`, and a folder's top-level ones, have no spec entry of their own, so they are configured with `protocol`:
+
+```yaml
+group: Account
+protocol:
+  derive:
+    - Eq
+  attrs:
+    - "#[non_exhaustive]"
+```
+
+For the top-level enums, put the same `protocol` in a file named `mod` in the folder (`v1/mod.yaml`). It can contain nothing else.
+A derive only compiles when all of the calls and their reply and error types have it too.
+
+### Groups in a hand-written protocol
+
+A group that is wrapped by your own `Request`/`Response` instead of the folder's says so with `parent`:
+
+```yaml
+group: Manage
+parent:
+  module: crate::privileged # privileged::Request::Manage(manage::Request) must exist
+  variant: Manage # optional, defaults to the group's name
+```
+
+`Call::request()`, `reply()` and `respond()` then wrap and unwrap through `crate::privileged::{Request, Response}`.
+A group with a `parent` is not part of its folder's top-level protocol.
+
+## Generating
+
+`generate(parser, spec_dir, out_dir, ext)` writes the Rust of every specification in `spec_dir`, and prints `cargo:rerun-if-changed` for it.
+It writes nothing unless every specification is valid, errors name the file (and the call or type), and a file is only rewritten when its content changed, so modification times stay put.
+
+`generate_with` takes `Options`:
+
+```rust
+let out = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap());
+let options = broto_buff::Options::new()
+    .version(false) // no version.rs, for protocols that are not versions of one another
+    .inline(out.join("generated.rs")); // every module in one file
+broto_buff::generate_with(Parser, "./spec", out.join("api"), "yaml", &options)?;
+```
+
+```rust
+mod api {
+    include!(concat!(env!("OUT_DIR"), "/generated.rs"));
+}
+```
+
 ## Versioned specifications
 
 `broto-buff` can generate bindings from multiple specification files.
@@ -331,7 +382,7 @@ The repository contains examples demonstrating common usage patterns.
 
 ### Calls and groups
 
-[`examples/account`](examples/account) demonstrates a version folder of two call groups (`Account` and `Admin`), hand-written types referenced with `module: crate`, and a single `Handler` implementation per call driven through `dispatch`.
+[`examples/account`](examples/account) demonstrates, generated into `OUT_DIR` and included as one file, a version folder of two call groups (`Account` and `Admin`), hand-written types referenced with `module: crate`, and a single `Handler` implementation per call driven through `dispatch`.
 
 Additional test specifications can be found throughout the repository and are useful references when adding new features to the specification format.
 

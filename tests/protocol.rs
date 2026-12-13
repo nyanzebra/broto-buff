@@ -11,7 +11,7 @@ use std::{
 use broto_buff::{Call, Handler};
 
 #[path = "fixtures/protocol/expected/mod.rs"]
-#[allow(unused_imports)]
+#[allow(unused_imports, dead_code)]
 mod api;
 use api::v1::{self, account, admin};
 
@@ -100,4 +100,61 @@ fn groups_are_ordered_by_their_order_field() {
     account.encode(&mut b).unwrap();
     assert_eq!(a[0], 0);
     assert_eq!(b[0], 1);
+}
+
+#[test]
+fn protocol_enums_take_the_derives_of_their_options() {
+    fn is_eq<T: Eq>() {}
+    is_eq::<account::Request>();
+    is_eq::<account::Response>();
+    is_eq::<admin::Request>();
+    is_eq::<v1::Request>();
+    is_eq::<v1::Response>();
+}
+
+// The same specs, generated as one inlined file for `include!`.
+#[allow(unused_imports, dead_code)]
+mod inline {
+    include!("fixtures/protocol/inline.rs");
+}
+
+#[test]
+fn inline_file_compiles() {
+    let ping = inline::v1::admin::Ping {};
+    assert!(matches!(
+        ping.request(),
+        inline::v1::Request::Admin(inline::v1::admin::Request::Ping(_))
+    ));
+}
+
+#[path = "fixtures/parent/expected/mod.rs"]
+#[allow(unused_imports)]
+mod manage_api;
+
+// The hand-written protocol that wraps the generated `Manage` group.
+pub mod privileged {
+    #[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+    pub enum Request {
+        Manage(crate::manage_api::manage::Request),
+    }
+
+    #[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+    pub enum Response {
+        Manage(crate::manage_api::manage::Response),
+    }
+}
+
+#[test]
+fn a_call_is_wrapped_and_unwrapped_by_its_parent() {
+    use manage_api::manage::{Count, Reset};
+
+    let request = Reset { id: AccountId(3) }.request();
+    assert!(matches!(
+        request,
+        privileged::Request::Manage(manage_api::manage::Request::Reset(_))
+    ));
+
+    let response = Count::respond(Ok(5));
+    assert_eq!(Count::reply(response.clone()), Some(Ok(5)));
+    assert_eq!(Reset::reply(response), None);
 }

@@ -1,0 +1,7 @@
+# yaml-language-server: $schema=../../../../../schemas/spec-schema.json
+# The `mod` file of a folder configures its top-level `Request` and `Response`.
+protocol:
+  derive:
+    - Eq
+  attrs:
+    - "#[allow(clippy::large_enum_variant)]"

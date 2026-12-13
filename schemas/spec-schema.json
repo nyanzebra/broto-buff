@@ -38,6 +38,28 @@
       "format": "uint32",
       "minimum": 0
     },
+    "parent": {
+      "description": "Wraps the group's calls in a hand-written protocol instead of the folder's.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Parent"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "protocol": {
+      "description": "Derives and attributes of the group's `Request` and `Response` enums, which have no\nentry of their own. In a folder's `mod` file, those of its top-level `Request` and\n`Response`.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ProtocolOptions"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
     "requests": {
       "description": "The enum definition for requests. Not used with `group`.",
       "anyOf": [
@@ -75,6 +97,7 @@
       }
     }
   },
+  "additionalProperties": false,
   "$defs": {
     "Bound": {
       "description": "A maximum collection length.",
@@ -167,6 +190,7 @@
           "minimum": 0
         }
       },
+      "additionalProperties": false,
       "required": [
         "name"
       ]
@@ -385,6 +409,7 @@
           "$ref": "#/$defs/FieldType"
         }
       },
+      "additionalProperties": false,
       "required": [
         "name",
         "type"
@@ -703,9 +728,52 @@
           }
         }
       },
+      "additionalProperties": false,
       "required": [
         "name"
       ]
+    },
+    "Parent": {
+      "description": "A hand-written protocol that wraps a group, `<module>::Request::<variant>(..)`.",
+      "type": "object",
+      "properties": {
+        "module": {
+          "description": "The module of the parent's `Request` and `Response`, as seen from the generated file,\ne.g. `crate::privileged`.",
+          "type": "string"
+        },
+        "variant": {
+          "description": "The variant of the parent that holds the group. Defaults to the group's name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "module"
+      ]
+    },
+    "ProtocolOptions": {
+      "description": "Derives and attributes of the types that a group generates without a spec entry of their own.",
+      "type": "object",
+      "properties": {
+        "attrs": {
+          "description": "Attributes emitted verbatim.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "derive": {
+          "description": "Derives added to the default ones, e.g. `Eq`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
     },
     "StructDefinition": {
       "description": "Represents a struct definition.",
@@ -876,7 +944,8 @@
             "$ref": "#/$defs/Module"
           }
         }
-      }
+      },
+      "additionalProperties": false
     }
   }
 }

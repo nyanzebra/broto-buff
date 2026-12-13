@@ -10,25 +10,26 @@ pub struct Page {
 }
 
 /// Makes an account.
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode, Eq)]
 pub struct Add {
     pub account: Account,
 }
 
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode, Eq)]
 pub struct List {
     pub after: Option<crate::AccountId>,
 }
 
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode, Eq)]
 pub struct Remove {
     pub id: crate::AccountId,
 }
 
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode, Eq)]
 pub struct Touch {}
 
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode, Eq)]
+#[allow(clippy::large_enum_variant)]
 pub enum Request {
     Add(Add),
     List(List),
@@ -36,7 +37,8 @@ pub enum Request {
     Touch(Touch),
 }
 
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode, Eq)]
+#[allow(clippy::large_enum_variant)]
 pub enum Response {
     Add(Result<crate::AccountId, crate::Reason>),
     List(Result<Page, crate::Reason>),

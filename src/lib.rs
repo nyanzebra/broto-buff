@@ -1,16 +1,13 @@
-use std::{
-    fmt::Display,
-    fs::{create_dir_all, read_to_string, remove_dir_all, write},
-    path::Path,
-    process::Command,
-};
+use std::fmt::Display;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use walkdir::WalkDir;
+
+mod generate;
+pub use generate::{Options, generate, generate_with};
 
 mod protocol;
-pub use protocol::{CallDefinition, SpecError};
+pub use protocol::{CallDefinition, Parent, ProtocolOptions, SpecError};
 
 mod runtime;
 pub use runtime::{Call, Handler};
@@ -251,6 +248,7 @@ fn write_type_header(
 
 /// Represents a field in a struct or enum.
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct Field {
     /// The name of the field.
     pub name: String,
@@ -513,6 +511,7 @@ impl Display for TypeDefinition {
 
 /// Represents a module containing type definitions.
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct Module {
     /// The name of the module.
     pub name: String,
@@ -540,6 +539,7 @@ impl Display for Module {
 /// Represents a collection of type definitions and modules.
 /// This is the global module that contains all type definitions and submodules.
 #[derive(Debug, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct Types {
     /// The type definitions in the global module.
     #[serde(default)]
@@ -566,6 +566,7 @@ impl Display for Types {
 /// A specification either lists `requests` and `responses` itself, or is a `group` of `calls`,
 /// from which those are generated.
 #[derive(Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 pub struct Specification {
     /// The collection of type definitions and modules.
     #[serde(default)]
@@ -594,6 +595,14 @@ pub struct Specification {
     /// Groups without an `order` come last, by file name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub order: Option<u32>,
+    /// Derives and attributes of the group's `Request` and `Response` enums, which have no
+    /// entry of their own. In a folder's `mod` file, those of its top-level `Request` and
+    /// `Response`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub protocol: Option<ProtocolOptions>,
+    /// Wraps the group's calls in a hand-written protocol instead of the folder's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent: Option<Parent>,
 }
 
 /// Panics if the specification is not valid; use [`Specification::render`] to get the error.
@@ -604,252 +613,11 @@ impl Display for Specification {
     }
 }
 
-pub fn generate<P>(
-    parse: P,
-    input_dir: impl AsRef<Path>,
-    output_dir: impl AsRef<Path>,
-    ext_filter: &str,
-) -> std::io::Result<()>
-where
-    P: Parse,
-    P::Error: std::error::Error,
-{
-    let input_dir = input_dir.as_ref();
-    let output_dir = output_dir.as_ref();
-
-    if !input_dir.is_dir() {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::NotFound,
-            "folder not found",
-        ));
-    }
-
-    println!("cargo:info=generating broto-buff bindings for files in {input_dir:?}");
-
-    let mut versions: Vec<Version> = vec![];
-
-    for entry in WalkDir::new(input_dir)
-        .min_depth(1)
-        .max_depth(1)
-        .sort_by_file_name()
-    {
-        let entry = match entry {
-            Ok(entry) => entry,
-            Err(err) => {
-                println!("cargo:warning=failed to handle entry due to {err}");
-                continue;
-            }
-        };
-        println!("cargo:info=checking file {entry:?}");
-
-        let path = entry.path();
-        if path.is_file() {
-            match read_spec(&parse, path, ext_filter) {
-                Some((name, spec)) => versions.push(Version {
-                    name,
-                    specs: vec![],
-                    single: Some(spec),
-                }),
-                None => println!("cargo:warning=path {path:?} is not valid"),
-            }
-        } else if path.is_dir() {
-            let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
-                continue;
-            };
-            let mut specs = vec![];
-            for inner in WalkDir::new(path)
-                .min_depth(1)
-                .max_depth(1)
-                .sort_by_file_name()
-                .into_iter()
-                .filter_map(Result::ok)
-                .filter(|e| e.path().is_file())
-            {
-                match read_spec(&parse, inner.path(), ext_filter) {
-                    Some(spec) => specs.push(spec),
-                    None => println!("cargo:warning=path {:?} is not valid", inner.path()),
-                }
-            }
-            if specs.is_empty() {
-                println!("cargo:warning=folder {path:?} has no specification files");
-            } else {
-                versions.push(Version {
-                    name: name.to_string(),
-                    specs,
-                    single: None,
-                });
-            }
-        }
-    }
-
-    let names: Vec<String> = versions.iter().map(|v| v.name.clone()).collect();
-
-    // Render everything before touching the output, so that a bad specification
-    // fails the build without wiping the previous output.
-    let mut files = vec![
-        (output_dir.join("version.rs"), make_version_rs(&names)),
-        (output_dir.join("mod.rs"), make_mod_rs(&names)),
-    ];
-    for version in &versions {
-        let invalid = |file: &str, err: SpecError| {
-            std::io::Error::new(
-                std::io::ErrorKind::InvalidData,
-                format!("{}/{file}: {err}", version.name),
-            )
-        };
-
-        if let Some(spec) = &version.single {
-            let content = spec.render().map_err(|e| invalid(&version.name, e))?;
-            files.push((output_dir.join(format!("{}.rs", version.name)), content));
-            continue;
-        }
-
-        let dir = output_dir.join(&version.name);
-        let mut groups: Vec<protocol::GroupRef> = version
-            .specs
-            .iter()
-            .filter(|(_, spec)| spec.group.is_some())
-            .map(|(module, spec)| protocol::GroupRef { module, spec })
-            .collect();
-        protocol::sort_groups(&mut groups);
-
-        for (name, spec) in &version.specs {
-            let content = spec
-                .render_in(spec.group.is_some())
-                .map_err(|e| invalid(name, e))?;
-            files.push((dir.join(format!("{name}.rs")), content));
-        }
-
-        let members: Vec<String> = version.specs.iter().map(|(n, _)| n.clone()).collect();
-        let mut module = make_submod_rs(&members);
-        if !groups.is_empty() {
-            module.push('\n');
-            module.push_str(&protocol::render_protocol(&groups).map_err(|e| invalid("mod", e))?);
-        }
-        files.push((dir.join("mod.rs"), module));
-    }
-
-    _ = remove_dir_all(&output_dir)
-        .inspect_err(|e| println!("cargo:warning=failed to remove dir {output_dir:?}: {e}"));
-    create_dir_all(&output_dir)
-        .inspect_err(|e| println!("cargo:warning=failed to create dir {output_dir:?}: {e}"))?;
-
-    for (path, content) in &files {
-        if let Some(dir) = path.parent() {
-            create_dir_all(dir)
-                .inspect_err(|e| println!("cargo:warning=failed to create dir {dir:?}: {e}"))?;
-        }
-        write(path, content)
-            .inspect_err(|e| println!("cargo:warning=failed to write {path:?}: {e}"))?;
-    }
-    // rustfmt follows `mod` declarations, so it runs once every file exists.
-    for (path, _) in &files {
-        rustfmt(path)?;
-    }
-
-    Ok(())
-}
-
-/// A generated protocol version: either a single specification file (`v1.yaml`)
-/// or a folder of specification files (`v1/foo.yaml`, `v1/bar.yaml`).
-struct Version {
-    name: String,
-    /// The files of a folder version, as `(module name, specification)`.
-    specs: Vec<(String, Specification)>,
-    /// The specification of a single-file version.
-    single: Option<Specification>,
-}
-
-/// Reads and parses `path` if its name matches `ext_filter`, returning the module name
-/// (the file name up to the first `.`) and the specification.
-fn read_spec<P>(parse: &P, path: &Path, ext_filter: &str) -> Option<(String, Specification)>
-where
-    P: Parse,
-    P::Error: std::error::Error,
-{
-    let filename = path.file_name().and_then(|n| n.to_str())?;
-    if !filename.contains(ext_filter) {
-        return None;
-    }
-    println!("cargo:info=found file {filename}");
-
-    let Ok(content) = read_to_string(path) else {
-        println!("cargo:warning=failed to read file {filename}");
-        return None;
-    };
-    match parse.parse(&content) {
-        Ok(spec) => Some((filename.split('.').next()?.to_string(), spec)),
-        Err(err) => {
-            println!("cargo:warning=failed to parse file {filename}: {err}");
-            None
-        }
-    }
-}
-
-fn make_submod_rs(members: &[String]) -> String {
-    let mut content = String::from(HEADER);
-    content.push('\n');
-    for member in members {
-        content.push_str(&format!("pub mod {member};\n"));
-    }
-    content
-}
-
-fn make_mod_rs(versions: &[String]) -> String {
-    let mut content = String::default();
-
-    content.push_str(HEADER);
-    content.push_str("\n");
-    content.push_str(&format!("mod version;"));
-    content.push_str("\n");
-    content.push_str(&format!("pub use version::*;"));
-    content.push_str("\n");
-
-    for variant in versions.iter().map(|s| s.split('.').next().unwrap_or(s)) {
-        content.push_str(&format!("pub mod {variant};"));
-        content.push_str("\n");
-    }
-
-    content
-}
-
-fn make_version_rs(versions: &[String]) -> String {
-    let mut content = String::default();
-
-    content.push_str(HEADER);
-    content.push_str("\n");
-    content.push_str(DERIVE);
-    content.push_str("\n");
-    content.push_str("pub enum Version {\n");
-    for variant in versions.iter().map(|s| s.split('.').next().unwrap_or(s)) {
-        content.push_str("\t");
-        content.push_str(&variant[0..1].to_uppercase());
-        content.push_str(&variant[1..]);
-        content.push_str(",\n");
-    }
-    content.push_str("}\n");
-    content
-}
-
-fn rustfmt(path: &Path) -> std::io::Result<()> {
-    let status = Command::new("rustfmt")
-        .arg("--edition")
-        .arg("2024")
-        .arg(path)
-        .status()?;
-
-    if !status.success() {
-        return Err(std::io::Error::other(format!(
-            "rustfmt failed for {}",
-            path.display()
-        )));
-    }
-
-    Ok(())
-}
 
 #[cfg(test)]
 mod tests {
+
+    use std::fs::write;
 
     use schemars::schema_for;
 

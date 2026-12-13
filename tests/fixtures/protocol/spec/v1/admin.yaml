@@ -5,6 +5,9 @@ order: 1
 error:
   module: crate
   name: Reason
+protocol:
+  derive:
+    - Eq
 
 calls:
   - name: Ping

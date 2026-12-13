@@ -7,13 +7,13 @@ pub struct Echo {
     pub text: String,
 }
 
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode, Eq)]
 pub enum Request {
     Ping(Ping),
     Echo(Echo),
 }
 
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode, Eq)]
 pub enum Response {
     Ping(Result<(), crate::Reason>),
     Echo(Result<String, crate::Reason>),

@@ -2,13 +2,15 @@
 pub mod account;
 pub mod admin;
 
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode, Eq)]
+#[allow(clippy::large_enum_variant)]
 pub enum Request {
     Admin(admin::Request),
     Account(account::Request),
 }
 
-#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode)]
+#[derive(Clone, Debug, PartialEq, broto::Encode, broto::Decode, Eq)]
+#[allow(clippy::large_enum_variant)]
 pub enum Response {
     Admin(admin::Response),
     Account(account::Response),

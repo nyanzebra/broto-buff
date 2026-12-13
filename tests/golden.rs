@@ -8,7 +8,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use broto_buff::{Parse, SpecError, Specification, generate};
+use broto_buff::{Options, Parse, SpecError, Specification, generate, generate_with};
 
 struct Yaml;
 
@@ -54,8 +54,12 @@ fn read_tree(root: &Path) -> BTreeMap<PathBuf, String> {
 }
 
 fn check(name: &str) {
+    check_with(name, &Options::default());
+}
+
+fn check_with(name: &str, options: &Options) {
     let out = scratch(name);
-    generate(Yaml, fixture(name).join("spec"), &out, "yaml").unwrap();
+    generate_with(Yaml, fixture(name).join("spec"), &out, "yaml", options).unwrap();
     let actual = read_tree(&out);
 
     let expected_dir = fixture(name).join("expected");
@@ -97,6 +101,103 @@ fn group_of_calls() {
 #[test]
 fn folder_of_groups_is_a_protocol() {
     check("protocol");
+}
+
+#[test]
+fn group_in_a_hand_written_parent_and_no_version_file() {
+    check_with("parent", &Options::new().version(false));
+}
+
+#[test]
+fn inline_file_holds_every_module() {
+    let out = scratch("inline");
+    let inline = out.join("generated.rs");
+    let options = Options::new().inline(&inline);
+    generate_with(Yaml, fixture("protocol").join("spec"), out.join("api"), "yaml", &options)
+        .unwrap();
+    let actual = fs::read_to_string(&inline).unwrap();
+
+    let golden = fixture("protocol").join("inline.rs");
+    if std::env::var_os("UPDATE_GOLDEN").is_some() {
+        fs::write(&golden, &actual).unwrap();
+    }
+    assert_eq!(actual, fs::read_to_string(golden).unwrap());
+    _ = fs::remove_dir_all(&out);
+}
+
+#[test]
+fn unchanged_files_are_not_rewritten_and_stale_ones_are_removed() {
+    let out = scratch("stable");
+    let input = fixture("protocol").join("spec");
+    generate(Yaml, &input, &out, "yaml").unwrap();
+
+    let file = out.join("v1/account.rs");
+    let before = fs::metadata(&file).unwrap().modified().unwrap();
+    fs::write(out.join("stale.rs"), "").unwrap();
+    fs::create_dir_all(out.join("old")).unwrap();
+    fs::write(out.join("old/mod.rs"), "").unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(50));
+
+    generate(Yaml, &input, &out, "yaml").unwrap();
+    assert_eq!(fs::metadata(&file).unwrap().modified().unwrap(), before);
+    assert!(!out.join("stale.rs").exists());
+    assert!(!out.join("old").exists());
+
+    // A changed file is written.
+    fs::write(&file, "// edited").unwrap();
+    generate(Yaml, &input, &out, "yaml").unwrap();
+    assert_ne!(fs::read_to_string(&file).unwrap(), "// edited");
+    _ = fs::remove_dir_all(&out);
+}
+
+#[test]
+fn parse_errors_name_the_file() {
+    let input = scratch("parse-in");
+    fs::create_dir_all(input.join("v1")).unwrap();
+    fs::write(input.join("v1/account.yaml"), format!("{GROUP}bogus: 1\n")).unwrap();
+
+    let err = generate(Yaml, &input, scratch("parse-out"), "yaml").unwrap_err();
+    let message = err.to_string();
+    assert!(message.contains("v1/account.yaml"), "{message}");
+    assert!(message.contains("bogus"), "{message}");
+    _ = fs::remove_dir_all(&input);
+}
+
+#[test]
+fn bad_paths_name_the_type_or_call() {
+    let call = GROUP.replace(
+        "reply: { name: AccountId }",
+        "fields: [{ name: ids, type: { kind: Vec, bound: 'not a path!', of: { name: u8 } } }]\n    reply: { name: AccountId }",
+    );
+    let message = spec(&call).render().unwrap_err().to_string();
+    assert!(message.contains("call Account.Add, field ids"), "{message}");
+    assert!(message.contains("not a path!"), "{message}");
+
+    let ty = "
+types:
+  definitions:
+    - kind: Struct
+      name: { name: Profile }
+      fields:
+        - name: roles
+          type: { kind: Option, of: { kind: Vec, bound: 'a b', of: { name: u8 } } }
+requests: { name: { name: Request } }
+responses: { name: { name: Response } }
+";
+    let message = spec(ty).render().unwrap_err().to_string();
+    assert!(message.contains("type Profile, field roles"), "{message}");
+}
+
+#[test]
+fn folder_mod_file_only_configures_the_protocol() {
+    let input = scratch("mod-in");
+    fs::create_dir_all(input.join("v1")).unwrap();
+    fs::write(input.join("v1/account.yaml"), GROUP).unwrap();
+    fs::write(input.join("v1/mod.yaml"), GROUP).unwrap();
+
+    let err = generate(Yaml, &input, scratch("mod-out"), "yaml").unwrap_err();
+    assert!(err.to_string().contains("mod.yaml"), "{err}");
+    _ = fs::remove_dir_all(&input);
 }
 
 const GROUP: &str = "
